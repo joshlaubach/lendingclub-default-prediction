@@ -1,0 +1,5 @@
+variable,bins,rank correlation of WOE,largest WOE gap
+dti,10,1.0,0.108
+fico_range_low,10,1.0,0.089
+annual_inc,10,1.0,0.078
+acc_open_past_24mths,8,1.0,0.191

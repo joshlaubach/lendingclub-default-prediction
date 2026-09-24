@@ -1,0 +1,4 @@
+split,issue_dates,n_rows,default_rate (%)
+train,2007-06 to 2014-12,463596,11.35
+val,2015-01 to 2015-12,421095,13.38
+test,2016-01 to 2016-06,231741,13.74

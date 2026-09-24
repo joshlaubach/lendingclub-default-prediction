@@ -1,0 +1,11 @@
+metric,value
+n_train_rows,463596.0
+n_complete_cases,442612.0
+n_claims,14.0
+band,0.05
+n_bootstrap,200.0
+n_supported,6.0
+n_inconclusive,1.0
+n_contradicted,7.0
+inq_default_partial_r_unadjusted,0.06
+inq_default_partial_r_adjusted,0.057

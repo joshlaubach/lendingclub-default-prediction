@@ -1,0 +1,15 @@
+metric,value
+n_train_loans,442612.0
+n_validation_loans,397278.0
+dti_step_points,10.0
+n_bootstrap,200.0
+risk_difference_pp_at_34k,2.189
+risk_difference_pp_at_120k,3.235
+income_gap_pp,1.046
+income_gap_pp_ci_low,0.497
+income_gap_pp_ci_high,1.542
+validation_income_gap_pp,1.124
+matching_att_pp,2.881
+matching_raw_pp,3.658
+e_value_at_34k,1.63
+e_value_at_120k,2.03

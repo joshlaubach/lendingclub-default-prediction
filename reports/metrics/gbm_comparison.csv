@@ -1,0 +1,4 @@
+,train_auc,val_auc,val_gap_to_first
+"Logistic regression, 27 WOE features",0.679,0.7049,0.0
+"LightGBM, same 27 features",0.6871,0.7061,0.0012
+"LightGBM, all 103 features",0.6976,0.7098,0.0049

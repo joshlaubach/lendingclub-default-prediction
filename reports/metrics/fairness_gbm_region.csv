@@ -1,0 +1,5 @@
+group,n,approval_rate,observed_default_rate,adverse_impact_ratio,flagged,approval_rate_ci_low,approval_rate_ci_high,adverse_impact_ratio_ci_low,adverse_impact_ratio_ci_high,observed_default_rate_ci_low,observed_default_rate_ci_high
+South,84315,0.488,0.1406,0.961,False,0.4846,0.4913,0.9486,0.9675,0.1381,0.1429
+Northeast,46542,0.5064,0.136,0.9973,False,0.502,0.5108,0.9845,1.0,0.1328,0.139
+West,57863,0.5066,0.1365,0.9978,False,0.5026,0.5108,0.9855,1.0,0.1336,0.1393
+Midwest,43021,0.5078,0.1342,1.0,False,0.5031,0.5125,0.9885,1.0,0.1311,0.1379

@@ -1,0 +1,47 @@
+column,status,reason
+id,excluded,Identifier
+member_id,excluded,Identifier
+policy_code,excluded,Administrative
+title,excluded,"Free-text loan title that largely duplicates purpose; very high cardinality and no signal beyond it.
+"
+url,excluded,Identifier
+zip_code,excluded,"Masked to a 3-digit prefix (e.g. ""190xx""); redundant with addr_state at that resolution, cannot be joined to external income/demographic data, and carries elevated redlining-proxy risk with no offsetting predictive value.
+"
+collection_recovery_fee,leakage,post-origination field
+debt_settlement_flag,leakage,post-origination field
+debt_settlement_flag_date,leakage,post-origination field
+deferral_term,leakage,post-origination field
+hardship_amount,leakage,post-origination field
+hardship_dpd,leakage,post-origination field
+hardship_end_date,leakage,post-origination field
+hardship_flag,leakage,post-origination field
+hardship_last_payment_amount,leakage,post-origination field
+hardship_length,leakage,post-origination field
+hardship_loan_status,leakage,post-origination field
+hardship_payoff_balance_amount,leakage,post-origination field
+hardship_reason,leakage,post-origination field
+hardship_start_date,leakage,post-origination field
+hardship_status,leakage,post-origination field
+hardship_type,leakage,post-origination field
+last_credit_pull_d,leakage,post-origination field
+last_fico_range_high,leakage,post-origination field
+last_fico_range_low,leakage,post-origination field
+last_pymnt_amnt,leakage,post-origination field
+last_pymnt_d,leakage,post-origination field
+next_pymnt_d,leakage,post-origination field
+orig_projected_additional_accrued_interest,leakage,post-origination field
+out_prncp,leakage,post-origination field
+out_prncp_inv,leakage,post-origination field
+payment_plan_start_date,leakage,post-origination field
+pymnt_plan,leakage,post-origination field
+recoveries,leakage,post-origination field
+settlement_amount,leakage,post-origination field
+settlement_date,leakage,post-origination field
+settlement_percentage,leakage,post-origination field
+settlement_status,leakage,post-origination field
+settlement_term,leakage,post-origination field
+total_pymnt,leakage,post-origination field
+total_pymnt_inv,leakage,post-origination field
+total_rec_int,leakage,post-origination field
+total_rec_late_fee,leakage,post-origination field
+total_rec_prncp,leakage,post-origination field

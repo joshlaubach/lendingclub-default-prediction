@@ -1,0 +1,12 @@
+metric,value
+n_rows,2260701
+n_columns,151
+n_loan_status_categories,9
+pct_current_unresolved,0.3885
+date_range_min,2007-06-01
+date_range_max,2018-12-01
+resolved_default_rate,0.1996
+n_policy_legacy_loans,2749
+n_duplicate_rows,0
+n_duplicate_ids,0
+memory_gb,6.28

@@ -1,0 +1,10 @@
+loan_status,count,treatment,share (%)
+Fully Paid,1076751,good if past 24-month window (target = 0),47.63
+Current,878317,good if past 24-month window (target = 0),38.85
+Charged Off,268559,bad (target = 1),11.88
+Late (31-120 days),21467,good if past 24-month window (target = 0),0.95
+In Grace Period,8436,good if past 24-month window (target = 0),0.37
+Late (16-30 days),4349,good if past 24-month window (target = 0),0.19
+Does not meet the credit policy. Status:Fully Paid,1988,unlabeled: dropped from modeling set,0.09
+Does not meet the credit policy. Status:Charged Off,761,unlabeled: dropped from modeling set,0.03
+Default,40,bad (target = 1),0.0

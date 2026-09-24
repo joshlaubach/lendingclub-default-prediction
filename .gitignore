@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# data and artifacts are large / sensitive, never commit
+data/raw/*
+data/interim/*
+data/processed/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+
+models/*
+!models/.gitkeep
+
+reports/scoring/*
+!reports/scoring/.gitkeep
+
+.ipynb_checkpoints/
+.pytest_cache/
+.claude/

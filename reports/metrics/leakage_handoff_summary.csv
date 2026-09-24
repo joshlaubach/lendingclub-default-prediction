@@ -1,0 +1,16 @@
+metric,value
+n_raw_columns,151.0
+n_leakage_columns,38.0
+n_excluded_columns,6.0
+n_screened_drops,0.0
+n_kept_columns,107.0
+window_months,24.0
+maturity_buffer_months,6.0
+n_labeled,1116432.0
+n_unresolved,1144269.0
+n_train,463596.0
+n_val,421095.0
+n_test,231741.0
+default_rate_train,0.1135
+default_rate_val,0.1338
+default_rate_test,0.1374

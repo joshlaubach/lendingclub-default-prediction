@@ -1,0 +1,11 @@
+metric,value
+n_train_loans,463596.0
+n_validation_loans,421095.0
+n_candidate_features,103.0
+n_features_kept,27.0
+iv_drop_threshold,0.02
+n_bootstrap,200.0
+chosen_n_initial_bins,10.0
+chosen_min_bin_pct,0.05
+baseline_val_auc,0.7036
+chosen_val_auc,0.7036

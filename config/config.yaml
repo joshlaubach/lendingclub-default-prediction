@@ -1,0 +1,214 @@
+# Central config for paths, split dates, and feature lists.
+
+paths:
+  raw_data: data/raw/accepted_loans.csv
+  raw_data_rejected: data/raw/rejected_loans.csv
+  interim_data: data/interim/
+  processed_data: data/processed/
+  models_dir: models/
+  reports_dir: reports/
+
+target:
+  raw_column: loan_status
+  bad_labels: ["Charged Off", "Default"]
+  good_labels: ["Fully Paid", "Current", "Late (16-30 days)", "Late (31-120 days)", "In Grace Period"]
+  # A loan only receives a 0/1 label once the performance window (below) has elapsed
+  # since issue_d. Within the resolved population, bad_labels -> 1, good_labels -> 0.
+  # "Good" here means "not charged off / defaulted by the window mark", not necessarily
+  # fully repaid. See src/data/leakage_audit.py for the exact labeling rule.
+
+# Fixed performance window: target = 1 if a loan charged off or defaulted with its last
+# payment within `months` of issue_d (or never paid), else 0. A loan is only labeled
+# once months + maturity_buffer_months have elapsed since issue_d, measured against
+# data_cutoff_date. The buffer covers the lag between the last payment and the Charged
+# Off status; Notebook 02 sets it from the default-rate-by-issue-month plot. Loans
+# issued too recently are held out as unresolved (see src/data/leakage_audit.py).
+# data_cutoff_date should match the max issue_d present in the raw data (2018-12).
+performance_window:
+  months: 24
+  maturity_buffer_months: 6
+  date_column: issue_d
+  data_cutoff_date: "2018-12-31"
+
+# Time-based split, not random k-fold: default risk is macro-driven. Chosen so every
+# split has >= 24 months plus the maturity buffer of history by data_cutoff_date.
+split:
+  train_years: [2007, 2014]
+  validation_year: 2015
+  test_year: 2016
+  date_column: issue_d
+
+# Fields only known after origination. They must never enter the model.
+leakage_columns:
+  - pymnt_plan
+  - total_pymnt
+  - total_pymnt_inv
+  - total_rec_prncp
+  - total_rec_int
+  - total_rec_late_fee
+  - recoveries
+  - collection_recovery_fee
+  - last_pymnt_d
+  - last_pymnt_amnt
+  - next_pymnt_d
+  - last_credit_pull_d
+  - last_fico_range_high
+  - last_fico_range_low
+  - out_prncp
+  - out_prncp_inv
+  - hardship_flag
+  - hardship_type
+  - hardship_reason
+  - hardship_status
+  - deferral_term
+  - hardship_amount
+  - hardship_start_date
+  - hardship_end_date
+  - payment_plan_start_date
+  - hardship_length
+  - hardship_dpd
+  - hardship_loan_status
+  - orig_projected_additional_accrued_interest
+  - hardship_payoff_balance_amount
+  - hardship_last_payment_amount
+  - debt_settlement_flag
+  - debt_settlement_flag_date
+  - settlement_status
+  - settlement_date
+  - settlement_amount
+  - settlement_percentage
+  - settlement_term
+
+# At-origination fields excluded from modeling by policy, not because they're leakage.
+excluded_features:
+  - column: zip_code
+    reason: >
+      Masked to a 3-digit prefix (e.g. "190xx"); redundant with addr_state at that
+      resolution, cannot be joined to external income/demographic data, and carries
+      elevated redlining-proxy risk with no offsetting predictive value.
+  - column: id
+    reason: "Identifier"
+  - column: member_id
+    reason: "Identifier"
+  - column: url
+    reason: "Identifier"
+  - column: policy_code
+    reason: "Administrative"
+  - column: title
+    reason: >
+      Free-text loan title that largely duplicates purpose; very high cardinality
+      and no signal beyond it.
+
+# Decisions on columns the empirical leakage screen flags (Notebook 02). Each entry is
+# {column, decision: drop|keep, reason}; every flagged column needs one.
+screen_decisions:
+  - column: int_rate
+    decision: keep
+    reason: >
+      Set by LendingClub at origination, so not leakage. It encodes the platform's own
+      credit model, which limits how its coefficient can be read (Notebook 01, 5.3).
+  - column: grade
+    decision: keep
+    reason: "Assigned at origination; same circularity as int_rate."
+  - column: sub_grade
+    decision: keep
+    reason: "Assigned at origination; same circularity as int_rate."
+  - column: emp_length
+    decision: keep
+    reason: >
+      A null means the borrower left it blank on the application, which is known at
+      origination. The higher default rate for blanks is a real applicant signal.
+  - column: emp_title
+    decision: keep
+    reason: >
+      Entered on the application. Kept for now and turned into rule-based occupation
+      groups in Notebook 05; the raw string never reaches a model.
+
+fairness:
+  # Proxies used for disparate-impact screening. addr_state is also a candidate model
+  # feature. See reports/fairness_report.md for the mitigation option.
+  protected_class_proxies:
+    - addr_state
+    - home_ownership
+
+woe:
+  n_initial_bins: 10
+  min_bin_population_pct: 0.05
+  iv_drop_threshold: 0.02
+
+# Checks around the WOE binning (Notebook 05). The grid of settings, the baseline it is
+# compared with, and the rule for changing the baseline were fixed before any comparison
+# was run. A setting replaces the baseline only if its validation AUC gain has a
+# `confidence` interval that excludes zero.
+woe_analysis:
+  n_bootstrap: 200
+  confidence: 0.95
+  seed: 42
+  top_n_iv: 12
+  diagnostic_bins: 20
+  setting_grid:
+    - {n_initial_bins: 10, min_bin_population_pct: 0.05}
+    - {n_initial_bins: 20, min_bin_population_pct: 0.05}
+    - {n_initial_bins: 40, min_bin_population_pct: 0.05}
+    - {n_initial_bins: 10, min_bin_population_pct: 0.02}
+    - {n_initial_bins: 20, min_bin_population_pct: 0.02}
+    - {n_initial_bins: 40, min_bin_population_pct: 0.02}
+  baseline: {n_initial_bins: 10, min_bin_population_pct: 0.05}
+
+# Bootstrap settings for the test-set evaluation (Notebook 08). Every check in that
+# notebook reuses the same n_bootstrap resamples: scoring a saved model needs no
+# refitting, so more resamples are affordable here than in the refit-heavy bootstraps
+# elsewhere in the project.
+evaluation:
+  n_bootstrap: 1000
+  confidence: 0.95
+  seed: 42
+  calibration_bins: 10
+
+# Settings for the SHAP explanations and reason codes (Notebook 10). LR's SHAP values are
+# exact and cheap (a linear model), so they run on the full test set; GBM's tree explainer
+# runs on a fixed sample instead.
+explainability:
+  gbm_sample_n: 2000
+  background_n: 1000
+  seed: 42
+  n_examples: 12
+  max_reasons: 5
+
+# Batch-scoring policy shared by Notebooks 11 and 12 and by scripts/run_pipeline.py and
+# scripts/compute_psi.py. A hypothetical illustrative policy, not a real production
+# cutoff, same caveat as the fairness audit's approval threshold. Fixed bands, not fit to
+# whatever population is being scored, so tiers stay comparable across scoring runs.
+scoring:
+  risk_tier_boundaries: [0.0, 0.08, 0.15, 0.25, 1.0]
+  risk_tier_labels: ["Low", "Medium", "High", "Very High"]
+
+monitoring:
+  psi_bins: 10
+  psi_alert_threshold: 0.25
+
+llm_summarizer:
+  provider: anthropic
+  model: claude-sonnet-5
+  api_key_env_var: ANTHROPIC_API_KEY
+
+# Placebo tests of the causal DAG (Notebook 03). `band` is the largest partial
+# correlation still treated as "no direct link". It is a project judgment, set before
+# the tests were run, and Notebook 03 shows how the verdicts move at other widths.
+causal_dag_test:
+  band: 0.05
+  sensitivity_bands: [0.02, 0.05, 0.10]
+  n_bootstrap: 200
+  confidence: 0.95
+  seed: 42
+
+# Effect of DTI on default (Notebook 04). The effect is reported for a `dti_step`-point
+# increase in DTI (DTI is in percentage points, 0-40) at each income level, which are the
+# 10th, 25th, 50th, 75th and 90th percentiles of annual income in the training split.
+dti_effect:
+  dti_step: 10
+  income_levels: [34000, 45000, 63000, 89000, 120000]
+  n_knots: 5
+  n_bootstrap: 200
+  confidence: 0.95
+  seed: 42

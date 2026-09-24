@@ -1,0 +1,4 @@
+feature_a,feature_b,correlation
+fico_range_low_woe,fico_range_high_woe,1.0
+tot_cur_bal_woe,tot_hi_cred_lim_woe,0.9637
+int_rate_woe,grade_woe,0.9479

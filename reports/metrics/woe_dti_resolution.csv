@@ -1,0 +1,7 @@
+initial bins,monotone merge,bins left,information value
+10,True,10,0.047
+10,False,10,0.047
+20,True,20,0.0476
+20,False,20,0.0476
+40,True,19,0.0471
+40,False,40,0.048

@@ -1,0 +1,9 @@
+x,y,given,partial_r,verdict,likely explanation
+emp_length,dti,annual_inc,0.078,contradicted,"Tenure reaches DTI by more than income, for example through age or occupation."
+emp_length,earliest_cr_line_age,(nothing),0.273,contradicted,Borrower age is not in the DAG and raises both tenure and credit history length.
+annual_inc,earliest_cr_line_age,(nothing),0.298,contradicted,Borrower age raises both income and credit history length.
+annual_inc,fico_range_low,(nothing),0.119,contradicted,"Higher income goes with higher credit score, and the DAG has no link between them."
+annual_inc,inq_last_6mths,(nothing),0.063,contradicted,"Income relates to inquiry activity, or to the distress variable behind it."
+dti,earliest_cr_line_age,(nothing),0.052,inconclusive,"Small link, inside the band on the upper edge. Possibly the same age effect."
+dti,fico_range_low,(nothing),-0.058,contradicted,"Higher debt load goes with lower credit score, and the DAG has no link between them."
+fico_range_low,inq_last_6mths,(nothing),-0.075,contradicted,"Credit score relates to inquiry activity, or to the distress variable behind it."

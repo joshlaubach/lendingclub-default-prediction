@@ -1,0 +1,15 @@
+x,y,given,partial_r,ci_low,ci_high,verdict
+emp_length,dti,annual_inc,0.0775,0.0744,0.0805,contradicted
+emp_length,earliest_cr_line_age,(nothing),0.2729,0.2704,0.2757,contradicted
+emp_length,fico_range_low,(nothing),0.008,0.0046,0.0108,supported
+emp_length,inq_last_6mths,(nothing),-0.0074,-0.0108,-0.005,supported
+emp_length,default,annual_inc,-0.0049,-0.0078,-0.0019,supported
+annual_inc,earliest_cr_line_age,(nothing),0.2983,0.2955,0.3011,contradicted
+annual_inc,fico_range_low,(nothing),0.1189,0.1161,0.1216,contradicted
+annual_inc,inq_last_6mths,(nothing),0.0626,0.0593,0.0652,contradicted
+dti,earliest_cr_line_age,(nothing),0.052,0.0485,0.0548,inconclusive
+dti,fico_range_low,(nothing),-0.0584,-0.0611,-0.0553,contradicted
+dti,inq_last_6mths,(nothing),-0.0021,-0.0051,0.0008,supported
+earliest_cr_line_age,inq_last_6mths,(nothing),-0.0045,-0.0083,-0.0018,supported
+earliest_cr_line_age,default,fico_range_low,-0.0367,-0.0398,-0.0337,supported
+fico_range_low,inq_last_6mths,(nothing),-0.0752,-0.0779,-0.0722,contradicted

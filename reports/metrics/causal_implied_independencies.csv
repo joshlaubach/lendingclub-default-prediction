@@ -1,0 +1,15 @@
+x,y,given
+emp_length,dti,annual_inc
+emp_length,earliest_cr_line_age,(nothing)
+emp_length,fico_range_low,(nothing)
+emp_length,inq_last_6mths,(nothing)
+emp_length,default,annual_inc
+annual_inc,earliest_cr_line_age,(nothing)
+annual_inc,fico_range_low,(nothing)
+annual_inc,inq_last_6mths,(nothing)
+dti,earliest_cr_line_age,(nothing)
+dti,fico_range_low,(nothing)
+dti,inq_last_6mths,(nothing)
+earliest_cr_line_age,inq_last_6mths,(nothing)
+earliest_cr_line_age,default,fico_range_low
+fico_range_low,inq_last_6mths,(nothing)

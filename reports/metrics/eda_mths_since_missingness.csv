@@ -1,0 +1,9 @@
+column,% populated,default rate if null (%),default rate if populated (%)
+mths_since_last_record,15.9,19.4,22.7
+mths_since_recent_bc_dlq,23.0,19.6,21.0
+mths_since_last_major_derog,25.7,19.3,21.9
+mths_since_recent_revol_delinq,32.7,19.6,20.7
+mths_since_last_delinq,48.8,19.3,20.7
+mths_since_rcnt_il,59.7,18.5,22.2
+mths_since_recent_inq,86.9,14.9,20.7
+mths_since_recent_bc,96.8,16.0,20.1

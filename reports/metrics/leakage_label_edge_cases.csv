@@ -1,0 +1,6 @@
+case,treatment,loans
+"Charged Off or Default, last payment within 24 months",bad (target = 1),139866
+"Charged Off or Default, no last_pymnt_d (never paid)",bad (target = 1),929
+"Charged Off or Default, last payment after month 24",good (target = 0): survived the window,50255
+Legacy 'Does not meet the credit policy' status,unlabeled: dropped from train/val/test,2749
+issue_d could not be parsed,unlabeled: dropped from train/val/test,33
