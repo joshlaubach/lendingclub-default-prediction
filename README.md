@@ -158,7 +158,7 @@ fallback. Template-based summaries work without an API key.
 
 ## Running The Project
 
-Run notebooks 01 through 12 in order. Each notebook reads output from an
+Run notebooks 1 through 12 in order. Each notebook reads output from an
 earlier stage. Once model artifacts exist, score a new loan file directly:
 
 ```
