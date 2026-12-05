@@ -188,6 +188,16 @@ def test_a_single_class_block_is_refused(evaluated, tmp_path, monkeypatch):
     with pytest.raises(PipelineError, match="secondary test block"):
         run_evaluation(artifact, config_path=env.config_path, out_dir=tmp_path / "o", confirm_frozen=True)
     assert not (tmp_path / "o" / "test_evaluation.json").exists()
+    # The crashed run read the test blocks, so it must still leave a record.
+    attempts = pd.read_csv(tmp_path / "o" / "attempt_log.csv")
+    assert len(attempts) == 1 and attempts.loc[0, "version"] == "pd-test-v1"
+
+
+def test_refused_runs_leave_no_attempt_record(evaluated, tmp_path):
+    env, artifact, _, _ = evaluated
+    with pytest.raises(PipelineError):
+        run_evaluation(artifact, config_path=env.config_path, out_dir=tmp_path / "o", confirm_frozen=False)
+    assert not (tmp_path / "o" / "attempt_log.csv").exists()
 
 
 def test_serving_and_sklearn_disagreement_stops_the_run(evaluated, tmp_path, monkeypatch):

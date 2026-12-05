@@ -45,6 +45,9 @@ logger = logging.getLogger(__name__)
 
 EVALUATION_FILE = "test_evaluation.json"
 RERUN_LOG = "rerun_log.csv"
+# Every attempt that passes the guards is logged before the test blocks are built, so a
+# run that crashes after reading test data still leaves a record (CLAUDE.md section 3).
+ATTEMPT_LOG = "attempt_log.csv"
 SECONDARY_NOTE = (
     "The secondary block (July to December 2016) is labeled with a 0-month maturity buffer "
     "(ADR-007), so its default rate is slightly understated against the primary block."
@@ -96,6 +99,18 @@ def _check_rerun(out_dir: Path, rerun_reason: str | None) -> None:
         if is_new:
             writer.writerow(["utc_time", "git_sha", "reason"])
         writer.writerow([utc_now(), git_state()["git_sha"], rerun_reason])
+
+
+def _log_attempt(out_dir: Path, version: str, rerun_reason: str | None) -> None:
+    """Append one row per attempt that is about to read the test blocks."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log_path = out_dir / ATTEMPT_LOG
+    is_new = not log_path.exists()
+    with open(log_path, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if is_new:
+            writer.writerow(["utc_time", "git_sha", "version", "rerun_reason"])
+        writer.writerow([utc_now(), git_state()["git_sha"], version, rerun_reason or ""])
 
 
 def load_frozen(artifact_dir: Path, config: dict) -> Frozen:
@@ -228,6 +243,7 @@ def run_evaluation(artifact_dir: str | Path, *, config_path: str | Path, out_dir
     config = load_config(config_path)
     frozen = load_frozen(artifact_dir, config)
     _check_rerun(out_dir, rerun_reason)
+    _log_attempt(out_dir, frozen.artifact["metadata"]["version"], rerun_reason)
 
     raw = load_accepted_loans(config, downcast=True)
     pops = prepare_populations(raw, config, include_test=True)
