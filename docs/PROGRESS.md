@@ -2,10 +2,26 @@
 
 ## Current state
 
-- Milestone: M1 done (audit accepted 2026-12-04, PR #2). Decisions recorded as ADR-007 (two test blocks) and ADR-008 (accepted-only population documented and compared).
-- Next: M2, ML remediation and model selection.
+- Milestone: M2 in progress. Selection on validation is done; awaiting the owner's choice of deployed model (with or without `home_ownership`).
+- Next: freeze the model (`final_model` in the config), run `finalize`, then `evaluate_test` once on both 2016 blocks.
 
 ## Log
+
+### 2026-12-04: M2 selection on validation
+
+Agents:
+- Sonnet, worktree `m2/data-layer`: config exclusions, population splits, derived features, accepted vs rejected comparison, TEST-02.
+- Sonnet, worktree `m2/model-layer`: `lbfgs` fit, calibration, benchmarks, incremental-value tests, JSON export and numpy scorer with the parity test.
+- Sonnet, worktree `m2/select`: the selection CLI.
+- Sonnet, worktree `m2/finalize`: the final export and the single-use test evaluation.
+- Opus: shared modules (`prepare.py`, `candidates.py`, `metrics.py`), pre-registered rules, reviews, merges, real-data runs, the attempt log and the adverse-impact fix.
+
+Verified by the orchestrator:
+- Each agent's test count was re-run in its worktree before merging. After all merges, the full suite has 305 passing tests.
+- On the real data, `prepare_populations` reproduces the audit counts exactly: 2,260,701 raw rows, 33 blank rows, 1,116,432 labeled, 2,749 legacy, train 463,596, validation 421,095.
+- The application-time LightGBM's validation AUC was checked for leakage. No single input has a validation AUC above 0.61. The largest gain shares are FICO, income, accounts opened in 24 months, term and loan amount.
+
+Runs: `python -m src.pipeline.select run` (twice; the second after the adverse-impact fix, all model metrics identical) and `python -m src.pipeline.select reject-compare`. Outputs are in `reports/metrics/m2/`. The test blocks were not built.
 
 ### 2026-12-04: M1 audit
 

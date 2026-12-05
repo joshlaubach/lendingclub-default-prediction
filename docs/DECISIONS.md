@@ -106,3 +106,17 @@ Each record states the decision, the context, the alternatives considered and th
   - Choosing compact inputs by forward selection on validation AUC. This was rejected because the inputs would be harder to explain and the choice would add selection optimism.
   - Keeping `addr_state`. This was rejected because state is a known redlining proxy and its IV is 0.0027.
 - Consequences: The public form has about 12 fields. All exclusions live in `config/config.yaml`, and a test checks them.
+
+## ADR-010: M2 selection methodology
+
+- Status: accepted (2026-12-04). The orchestrator decided these within the approved M2 scope. Each rule was committed to `config/config.yaml` (`model_selection`, commit `ab82c05`) before the first selection run.
+- Context: The audit found that `liblinear` penalizes the intercept and that the current model understates risk (FIT-01, CAL-01). It also found that the training years mix two eras of bureau-field coverage (OBJ-06).
+- Decision:
+  - **Fit.** L2 logistic regression with `lbfgs`, which leaves the intercept unpenalized. L1 is dropped. C is the value with the best validation AUC. The one-standard-error rule is not used, because stronger regularization worsens the calibration slope.
+  - **Training window.** The compact model is fitted on 2007-06 onward and on 2012-07 onward. The later window is taken unless the earlier one has a higher validation AUC with a bootstrap interval that excludes zero.
+  - **Calibration.** Intercept shift and Platt scaling are fitted on January to June 2015 and compared with no calibration on July to December 2015 by log loss. A more complex method must lower log loss by more than 0.0001. The chosen calibrator is then refitted on all of 2015.
+  - **Incremental value.** The base model is one-hot `sub_grade`. The added term is our model's logit. The likelihood-ratio test uses all of 2015, and the out-of-sample AUC gain fits on the first half and scores the second.
+  - **Comparison models at test time.** Each comparison model is calibrated on 2015 with the deployed model's method, so Brier score and log loss compare like with like. AUC and KS do not depend on calibration.
+  - **Adverse impact reference.** Only groups with at least 1,000 loans can be the reference group (`fairness.min_reference_group_n`). Before this, the 2-loan "OTHER" home-ownership group became the reference in some bootstrap resamples, which made the lower interval bounds of the other groups wrong. The point estimates were not affected.
+- Results: `reports/metrics/m2/window_comparison.csv` and `calibration_choice.csv`. The window rule chose 2012-07 because the interval of the AUC difference included zero. The calibration rule chose intercept shift for all three deployable models, because Platt scaling did not clear the tolerance.
+- Consequences: The deployed model trains on 405,287 loans issued from July 2012 to December 2014. Notebook 9's fairness tables keep their old behaviour unless they pass `min_reference_n`.

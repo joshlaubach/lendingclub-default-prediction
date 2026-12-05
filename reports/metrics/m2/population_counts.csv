@@ -1,0 +1,12 @@
+name,value
+raw_rows,2260701.0
+unparseable_dropped,33.0
+raw,2260668.0
+resolved,1119181.0
+labeled,1116432.0
+legacy_unlabeled,2749.0
+unresolved,1141487.0
+train,463596.0
+validation,421095.0
+train_default_rate,0.11346301521152037
+validation_default_rate,0.13379878649710872
