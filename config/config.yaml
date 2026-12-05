@@ -380,3 +380,13 @@ model_selection:
   # subgroup AUC at hypothetical approval rates. Groups are the home-ownership group and
   # the census region from addr_state (src/fairness/disparate_impact.py).
   fairness_approval_rates: [0.7, 0.8, 0.9]
+
+# The deployed model. The owner sets these four values at the M2 gate, and they must match
+# a row of the selection outputs (reports/metrics/m2). `python -m src.pipeline.finalize`
+# refuses to run while any of them is null; the test evaluation refuses to run if they
+# differ from the exported artifact's metadata.
+final_model:
+  version: null            # e.g. "pd-app-v1"
+  feature_set: null        # compact or compact_no_home
+  training_window_start: null
+  calibration: null        # none, intercept_shift or platt
