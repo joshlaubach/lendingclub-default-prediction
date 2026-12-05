@@ -69,3 +69,9 @@ def build_env(root: Path, mp: pytest.MonkeyPatch, final: dict | None) -> Pipelin
 @pytest.fixture
 def pipeline_env(tmp_path, monkeypatch):
     return build_env(tmp_path, monkeypatch, DEFAULT_FINAL)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_attempt_ledger(tmp_path, monkeypatch):
+    """No test may read or write the real test-evaluation attempt ledger."""
+    monkeypatch.setattr("src.pipeline.evaluate_test.DEFAULT_LEDGER_DIR", tmp_path / "default_ledger")

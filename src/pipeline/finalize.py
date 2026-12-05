@@ -31,7 +31,8 @@ from src.models.calibration import METHODS, apply_calibration
 from src.models.metrics import score_metrics
 from src.pipeline.candidates import candidate_columns, fit_woe_lr, iv_threshold_for, score_logit
 from src.pipeline.export_utils import (
-    PipelineError, clean_json, config_sha256, git_state, raw_data_sha256, score_with_artifact, utc_now,
+    PipelineError, clean_json, config_sha256, git_state, population_config_sha256, raw_data_sha256,
+    score_with_artifact, utc_now,
 )
 from src.pipeline.frozen_models import (
     COMPACT_SETS, DEPLOYED, fit_calibration, fit_combiners, fit_comparison_models, lr_entry,
@@ -135,6 +136,7 @@ def _metadata(final: dict, config_path: Path, config: dict, fitted: dict, calibr
         "validation_metrics": val_metrics,
         **git_state(),
         "config_sha256": config_sha256(config_path),
+        "population_config_sha256": population_config_sha256(config),
         "raw_data_sha256": raw_data_sha256(config),
         "created_utc": utc_now(),
     }

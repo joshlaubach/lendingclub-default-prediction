@@ -6,6 +6,8 @@ scoring path that mirrors what the API does with an `ArtifactScorer`.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import subprocess
 from datetime import datetime, timezone
@@ -16,8 +18,13 @@ import pandas as pd
 
 from src.data.load_data import PROJECT_ROOT
 from src.pipeline.prepare import file_sha256
+from src.pipeline.select import KEY_SECTIONS
 from src.serving.scorer import ArtifactScorer
 
+# Sections that decide which rows and labels each population holds: select.KEY_SECTIONS
+# plus the secondary test block (its dates and maturity buffer). `evaluation` only sets
+# bootstrap sizes and seeds, so it does not change any population.
+POPULATION_SECTIONS = (*KEY_SECTIONS, "secondary_test")
 UNKNOWN = "unknown"
 GIT_TIMEOUT_SECONDS = 30
 
@@ -53,6 +60,16 @@ def git_state() -> dict:
 
 def config_sha256(config_path: str | Path) -> str:
     return file_sha256(config_path)
+
+
+def population_config_sha256(config: dict) -> str:
+    """SHA-256 of the canonical JSON of the population-defining config sections.
+
+    Unlike the whole-file hash, comment and unrelated edits do not change it.
+    """
+    sections = {name: config[name] for name in POPULATION_SECTIONS}
+    text = json.dumps(sections, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def raw_data_sha256(config: dict) -> str:

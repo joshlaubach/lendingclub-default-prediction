@@ -8,7 +8,9 @@ This is the only code that reads the test blocks. It runs after the owner has fr
 deployed model at the M2 gate. The primary block is January to June 2016 (6-month maturity
 buffer). The secondary block is July to December 2016 and uses a 0-month buffer (ADR-007).
 Every number comes from the frozen objects written by `src.pipeline.finalize`: nothing is
-refitted or retuned here. A second run needs `--rerun-reason`, which is logged.
+refitted or retuned here. The attempt ledger sits at a fixed place (`DEFAULT_LEDGER_DIR`),
+independent of `--out`. Any later run, or a retry after a crash, needs `--rerun-reason` and
+writes to `<out>/attempt_<n>/`, so earlier results are never overwritten.
 """
 
 from __future__ import annotations
@@ -34,7 +36,8 @@ from src.models.incremental import nested_lr_test, paired_auc_difference
 from src.models.metrics import score_metrics
 from src.monitoring.psi import compute_psi
 from src.pipeline.export_utils import (
-    PipelineError, clean_json, config_sha256, git_state, raw_data_sha256, score_with_artifact, utc_now,
+    PipelineError, clean_json, config_sha256, git_state, population_config_sha256, raw_data_sha256,
+    score_with_artifact, utc_now,
 )
 from src.pipeline.finalize import COMPARISON_FILE, FINAL_KEYS, PARITY_TOLERANCE, validate_final_model
 from src.pipeline.frozen_models import DEPLOYED, combiner_predictions, dummy_frame, score_entry, score_logit_entry
@@ -44,7 +47,7 @@ from src.serving.scorer import ARTIFACT_NAME, MANIFEST_NAME, ArtifactScorer, ver
 logger = logging.getLogger(__name__)
 
 EVALUATION_FILE = "test_evaluation.json"
-RERUN_LOG = "rerun_log.csv"
+DEFAULT_LEDGER_DIR = PROJECT_ROOT / "reports" / "metrics" / "m2" / "test"
 # Every attempt that passes the guards is logged before the test blocks are built, so a
 # run that crashes after reading test data still leaves a record (CLAUDE.md section 3).
 ATTEMPT_LOG = "attempt_log.csv"
@@ -84,27 +87,43 @@ def _check_final_model(config: dict, metadata: dict) -> None:
         )
 
 
-def _check_rerun(out_dir: Path, rerun_reason: str | None) -> None:
-    if not (out_dir / EVALUATION_FILE).exists():
-        return
-    if not rerun_reason:
+def _check_provenance(config: dict, metadata: dict) -> None:
+    """Tie the artifact to the raw file and the population config it was fitted on."""
+    if metadata.get("raw_data_sha256") != raw_data_sha256(config):
+        raise PipelineError("the raw data file does not match the one the artifact was fitted on (raw_data_sha256)")
+    recorded = metadata.get("population_config_sha256")
+    if recorded is None:
+        logger.warning("artifact %s has no population_config_sha256; population config not checked",
+                       metadata.get("version"))
+    elif recorded != population_config_sha256(config):
+        raise PipelineError("the population config sections differ from those the artifact was fitted with")
+
+
+def _prior_attempts(ledger_dir: Path) -> int:
+    path = ledger_dir / ATTEMPT_LOG
+    if not path.exists():
+        return 0
+    with open(path, newline="", encoding="utf-8") as f:
+        return max(sum(1 for _ in csv.reader(f)) - 1, 0)
+
+
+def _check_rerun(out_dir: Path, ledger_dir: Path, rerun_reason: str | None) -> int:
+    """Refuse a repeat without a reason. Returns the number of earlier attempts."""
+    prior = _prior_attempts(ledger_dir)
+    scored = (out_dir / EVALUATION_FILE).exists()
+    if (prior or scored) and not rerun_reason:
         raise PipelineError(
-            f"{out_dir / EVALUATION_FILE} exists: the test blocks were already scored. "
-            "Pass --rerun-reason to run again; the reason is logged."
+            f"the test blocks were already attempted ({prior} ledger row(s) in {ledger_dir / ATTEMPT_LOG}"
+            f"{', ' + str(out_dir / EVALUATION_FILE) + ' exists' if scored else ''}). "
+            "Pass --rerun-reason to run again; the reason is logged and results go to a new attempt folder."
         )
-    log_path = out_dir / RERUN_LOG
-    is_new = not log_path.exists()
-    with open(log_path, "a", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        if is_new:
-            writer.writerow(["utc_time", "git_sha", "reason"])
-        writer.writerow([utc_now(), git_state()["git_sha"], rerun_reason])
+    return max(prior, 1 if scored else 0)
 
 
-def _log_attempt(out_dir: Path, version: str, rerun_reason: str | None) -> None:
+def _log_attempt(ledger_dir: Path, version: str, rerun_reason: str | None) -> None:
     """Append one row per attempt that is about to read the test blocks."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    log_path = out_dir / ATTEMPT_LOG
+    ledger_dir.mkdir(parents=True, exist_ok=True)
+    log_path = ledger_dir / ATTEMPT_LOG
     is_new = not log_path.exists()
     with open(log_path, "a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
@@ -122,6 +141,7 @@ def load_frozen(artifact_dir: Path, config: dict) -> Frozen:
     artifact = _read_json(artifact_dir / ARTIFACT_NAME)
     manifest = _read_json(artifact_dir / MANIFEST_NAME)
     _check_final_model(config, artifact["metadata"])
+    _check_provenance(config, artifact["metadata"])
     pickle_path = artifact_dir / COMPARISON_FILE
     expected = manifest["metadata"].get("comparison_models_sha256")
     if not pickle_path.is_file() or expected is None or file_sha256(pickle_path) != expected:
@@ -236,15 +256,23 @@ def evaluate_block(name: str, block: pd.DataFrame, frozen: Frozen, config: dict,
 
 
 def run_evaluation(artifact_dir: str | Path, *, config_path: str | Path, out_dir: str | Path,
-                   confirm_frozen: bool, rerun_reason: str | None = None) -> dict:
-    """Guards, then both blocks. Returns the contents of test_evaluation.json."""
+                   confirm_frozen: bool, rerun_reason: str | None = None,
+                   ledger_dir: str | Path | None = None) -> dict:
+    """Guards, then both blocks. Returns the contents of test_evaluation.json.
+
+    `ledger_dir` holds the attempt ledger (default `DEFAULT_LEDGER_DIR`). It is a parameter for
+    tests only, not a CLI argument.
+    """
     if not confirm_frozen:
         raise PipelineError("refusing to read the test blocks without --confirm-frozen")
     config_path, out_dir, artifact_dir = Path(config_path), Path(out_dir), Path(artifact_dir)
     config = load_config(config_path)
     frozen = load_frozen(artifact_dir, config)
-    _check_rerun(out_dir, rerun_reason)
-    _log_attempt(out_dir, frozen.artifact["metadata"]["version"], rerun_reason)
+    ledger_dir = Path(DEFAULT_LEDGER_DIR if ledger_dir is None else ledger_dir)
+    prior = _check_rerun(out_dir, ledger_dir, rerun_reason)
+    _log_attempt(ledger_dir, frozen.artifact["metadata"]["version"], rerun_reason)
+    if prior:
+        out_dir = out_dir / f"attempt_{prior + 1}"
 
     raw = load_accepted_loans(config, downcast=True)
     pops = prepare_populations(raw, config, include_test=True)
