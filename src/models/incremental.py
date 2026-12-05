@@ -54,6 +54,8 @@ def paired_auc_difference(
     Brier score in every resample and is several times slower for this one metric.
     """
     y = np.asarray(y)
+    if len(np.unique(y)) < 2:
+        raise ValueError("paired_auc_difference needs both classes in y; a one-class target has no AUC")
     a, b = np.asarray(score_a), np.asarray(score_b)
     rng = np.random.default_rng(seed)
     n = len(y)

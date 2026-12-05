@@ -246,3 +246,41 @@ def test_sigmoid_is_stable_for_extreme_logits(fitted):
     scorer = ArtifactScorer(build_artifact(fitted, {"method": "platt", "slope": 1.0, "intercept": -1000.0}))
     p = scorer.predict_pd({"income": 1.0, "dti": 1.0, "purpose": "car"})
     assert 0.0 <= p < 1e-300 or math.isclose(p, 0.0, abs_tol=1e-300)
+
+
+def test_from_dir_reads_artifact_bytes_once_and_parses_the_verified_bytes(fitted, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    write_artifact(build_artifact(fitted, {"method": "none"}), tmp_path, metadata={})
+    reads = []
+    real_bytes, real_text = Path.read_bytes, Path.read_text
+
+    def spy_bytes(self):
+        reads.append(self.name)
+        return real_bytes(self)
+
+    def spy_text(self, *args, **kwargs):
+        reads.append(self.name)
+        return real_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_bytes", spy_bytes)
+    monkeypatch.setattr(Path, "read_text", spy_text)
+
+    ArtifactScorer.from_dir(tmp_path)
+
+    assert reads.count("artifact.json") == 1
+
+
+def test_from_dir_refuses_a_manifest_that_does_not_cover_the_artifact(fitted, tmp_path):
+    import json
+
+    write_artifact(build_artifact(fitted, {"method": "none"}), tmp_path, metadata={})
+    manifest_path = tmp_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = {"other.txt": "0" * 64}
+    (tmp_path / "other.txt").write_text("x", encoding="utf-8")
+    manifest["files"]["other.txt"] = __import__("hashlib").sha256(b"x").hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="artifact.json"):
+        ArtifactScorer.from_dir(tmp_path)

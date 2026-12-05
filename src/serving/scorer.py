@@ -32,18 +32,24 @@ def sha256_file(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def verify_manifest(out_dir: str | Path) -> None:
-    """Raise ValueError if any file listed in manifest.json is missing or has a different SHA-256."""
+def verify_manifest(out_dir: str | Path, contents: dict[str, bytes] | None = None) -> None:
+    """Raise ValueError if any file listed in manifest.json is missing or has a different SHA-256.
+
+    `contents` maps file names to bytes the caller already read, so those files are hashed
+    from the same bytes the caller will use instead of being read a second time.
+    """
     out_dir = Path(out_dir)
+    contents = contents or {}
     manifest = json.loads((out_dir / MANIFEST_NAME).read_text(encoding="utf-8"))
     files = manifest.get("files")
     if not files:
         raise ValueError("manifest lists no files")
     for name, expected in files.items():
         path = out_dir / name
-        if not path.is_file():
+        if name not in contents and not path.is_file():
             raise ValueError(f"file listed in manifest is missing: {name}")
-        if sha256_file(path) != expected:
+        actual = hashlib.sha256(contents[name]).hexdigest() if name in contents else sha256_file(path)
+        if actual != expected:
             raise ValueError(f"SHA-256 mismatch for {name}")
 
 
@@ -87,10 +93,12 @@ class ArtifactScorer:
     @classmethod
     def from_dir(cls, path: str | Path, verify: bool = True) -> "ArtifactScorer":
         path = Path(path)
+        data = (path / ARTIFACT_NAME).read_bytes()
         if verify:
-            verify_manifest(path)
-        artifact = json.loads((path / ARTIFACT_NAME).read_text(encoding="utf-8"))
-        return cls(artifact)
+            verify_manifest(path, contents={ARTIFACT_NAME: data})
+            if ARTIFACT_NAME not in json.loads((path / MANIFEST_NAME).read_text(encoding="utf-8"))["files"]:
+                raise ValueError(f"manifest does not list {ARTIFACT_NAME}")
+        return cls(json.loads(data.decode("utf-8")))
 
     def _numeric_woe(self, feature: dict, value) -> float:
         if _is_missing(value):

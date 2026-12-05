@@ -11,8 +11,10 @@ selection stage, the final export and the test evaluation all start from the sam
 5. Only when asked: the primary test block (January to June 2016) and the secondary
    block (July to December 2016, 0-month buffer, ADR-007).
 
-The selection stage calls this with include_test=False, so the test blocks are never
-built there.
+The selection stage calls this with include_test=False. Rows from 2016 still pass through
+parsing, labeling, counting, the time split (the test frame is discarded) and dtype
+inference, but no 2016 label or feature statistic reaches any fit, and the test blocks
+are not built or returned.
 """
 
 from __future__ import annotations
