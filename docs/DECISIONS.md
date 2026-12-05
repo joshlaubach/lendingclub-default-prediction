@@ -1,0 +1,64 @@
+# Decision Records
+
+Each record states the decision, the context, the alternatives considered and the consequences. Status values: proposed, accepted, superseded.
+
+## ADR-001: Predict at the pre-underwriting application stage
+
+- Status: accepted (2026-12-04)
+- Context: The existing candidate model uses `grade`, `sub_grade` and `int_rate`. LendingClub's own credit model assigns these after the application is received. In the comparison LightGBM, these three fields account for 61% of total split gain (`sub_grade` 29.1%, `grade` 18.1%, `int_rate` 13.8%, Notebook 7). A model built on them mostly relearns LendingClub's pricing, and no baseline currently shows what it adds.
+- Decision: The deployed model uses only fields known before underwriting. A separate pricing-aware benchmark keeps the LendingClub fields and is used to test whether the deployed model adds value beyond them.
+- Alternatives:
+  - Keep the origination-time model and correct the documentation. This was rejected because the demo would ask visitors to supply a grade and rate, which is circular.
+  - Decide after seeing the ablation. This was rejected because the objective should not depend on which version scores higher.
+- Consequences: AUC is expected to drop. Fields such as `verification_status` must be checked for whether they are underwriting outputs. The README and reports must describe the new objective.
+
+## ADR-002: Compact public model with preset borrowers
+
+- Status: accepted (2026-12-04)
+- Context: 22 of the 27 current model inputs are detailed bureau fields that a website visitor cannot enter, such as `mo_sin_rcnt_tl` and `bc_open_to_buy`.
+- Decision: The deployed model uses about 10 to 12 inputs a person understands. Preset hypothetical borrowers sit alongside free entry. The accuracy cost against a full application-time model is measured and reported.
+- Alternatives:
+  - The full model with hidden default values. This was rejected because most of each prediction would come from assumed values.
+  - Historical profiles only. This was rejected because it limits what visitors can explore.
+- Consequences: Two application-time models are trained and compared. The demo form, the API schema and the training feature spec share one definition.
+
+## ADR-003: Free-tier hosting on Hugging Face Spaces and Vercel
+
+- Status: accepted (2026-12-04)
+- Context: The infrastructure budget is zero.
+- Decision: The FastAPI container runs as a Docker Space on Hugging Face. The website stays on Vercel.
+- Alternatives:
+  - Google Cloud Run, which needs a card on file and has no hard spending cap.
+  - Render's free tier, which has a 512 MB memory limit and a cold start of 30 to 60 seconds after 15 idle minutes.
+- Consequences: The Space sleeps when idle, so the demo needs a cold-start state and a warm-up request. Deployment pushes from GitHub Actions to the Space repo with a token secret.
+
+## ADR-004: JSON serving artifact instead of pickle
+
+- Status: accepted as a default with the plan (2026-12-04), to be confirmed in M2
+- Context: Current artifacts are pickles. Loading a pickle can execute arbitrary code, and pickles break when the scikit-learn version changes.
+- Decision: Export the WOE logistic regression as JSON (bin edges, WOE values, coefficients, intercept) and compute predictions with numpy. A test checks parity with scikit-learn within 1e-9.
+- Consequences: The serving image does not need scikit-learn, pandas or SHAP. It starts faster and is smaller. Reason codes come directly from coefficient times WOE contributions.
+
+## ADR-005: On-demand LLM summary with a hard spend cap
+
+- Status: accepted (2026-12-04)
+- Context: The existing summarizer calls the Anthropic API. The owner set a limit of 1 to 2 dollars a month.
+- Decision: The summary is generated only when a visitor presses a button. Results are cached. A server-side daily cap applies, and a hard spend limit is set in the Anthropic console. When either limit is reached, template text is returned. Only the PD, the tier and the reason labels are sent.
+- Alternatives:
+  - Template-only summaries in public, at no cost.
+  - Removing the summarizer.
+- Consequences: The API needs timeouts, error handling and a cap counter. The counter resets when the Space restarts, so the console limit is the real backstop.
+
+## ADR-006: Lightweight MLOps
+
+- Status: accepted (2026-12-04)
+- Decision:
+  - A config-driven training CLI.
+  - Versioned artifacts with a manifest (data hash, config, metrics, git SHA), attached to GitHub Releases.
+  - CI and a Docker image.
+  - Binned input-drift logging with an offline PSI script.
+- Alternatives:
+  - MLflow tracking.
+  - A full stack with a registry, scheduled jobs and Terraform.
+  These were rejected as more to maintain than the project needs.
+- Consequences: Drift monitoring covers inputs only. The project does not claim to monitor real-world accuracy, because no outcome labels come back from the demo.
