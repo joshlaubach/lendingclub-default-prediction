@@ -15,6 +15,24 @@ from scipy.stats import chi2
 from src.models.evaluate import compute_auc
 
 
+def category_levels(series: pd.Series) -> list:
+    """Sorted non-missing levels. The first is the reference level of `level_indicators`."""
+    return sorted(series.dropna().unique().tolist())
+
+
+def level_indicators(series: pd.Series, column: str, levels: list) -> pd.DataFrame:
+    """One indicator per level except `levels[0]`, the reference.
+
+    The levels come from the frame the model was fitted on, never from `series`, so a frame
+    that lacks the reference level still codes its other levels correctly. Missing values and
+    levels outside `levels` get all zeros, the same as the reference level.
+    """
+    return pd.DataFrame(
+        {f"{column}_{lvl}": (series == lvl).to_numpy(dtype=float) for lvl in levels[1:]},
+        index=series.index,
+    )
+
+
 def _fit_logit(y: np.ndarray, X: pd.DataFrame):
     return sm.Logit(y, sm.add_constant(X, has_constant="add")).fit(disp=0)
 

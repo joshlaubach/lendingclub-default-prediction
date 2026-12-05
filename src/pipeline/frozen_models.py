@@ -23,6 +23,7 @@ from sklearn.metrics import roc_auc_score
 
 from src.features.woe_binning import transform
 from src.models.calibration import METHODS, apply_calibration, fit_intercept_shift, fit_platt
+from src.models.incremental import category_levels, level_indicators
 from src.models.metrics import pd_to_logit
 from src.models.train_gbm import fit_gbm, prepare_features, select_columns
 from src.pipeline.candidates import (
@@ -133,13 +134,9 @@ def fit_comparison_models(
     return entries, val_pds
 
 
-def _dummies(series: pd.Series, column: str, levels: list) -> pd.DataFrame:
-    """One-hot columns for every level except the first, which is the reference."""
-    return pd.DataFrame({f"{column}_{lvl}": (series == lvl).astype(float) for lvl in levels[1:]}, index=series.index)
-
-
 def dummy_frame(df: pd.DataFrame, combiners: dict) -> pd.DataFrame:
-    return _dummies(df[combiners["base_column"]], combiners["base_column"], combiners["levels"])
+    """Indicators coded on the levels stored at fit time."""
+    return level_indicators(df[combiners["base_column"]], combiners["base_column"], combiners["levels"])
 
 
 def fit_combiners(val: pd.DataFrame, raw_logit: np.ndarray, base_column: str) -> dict:
@@ -148,8 +145,8 @@ def fit_combiners(val: pd.DataFrame, raw_logit: np.ndarray, base_column: str) ->
     Fitted on all of validation (ADR-001). Only the coefficients are stored, so the test
     block is scored without refitting.
     """
-    levels = sorted(val[base_column].dropna().unique().tolist())
-    base_x = _dummies(val[base_column], base_column, levels)
+    levels = category_levels(val[base_column])
+    base_x = level_indicators(val[base_column], base_column, levels)
     y = val["target"].to_numpy(dtype=float)
     base = sm.Logit(y, sm.add_constant(base_x, has_constant="add")).fit(disp=0)
     combined_x = base_x.assign(**{COMBINER_LOGIT: np.asarray(raw_logit, dtype=float)})

@@ -16,7 +16,9 @@ from src.fairness.disparate_impact import assign_home_ownership_group, assign_re
 from src.fairness.fairness_diagnostics import rate_sweep
 from src.models.calibration import apply_calibration, calibration_summary, fit_intercept_shift, fit_platt
 from src.models.evaluate import compute_auc
-from src.models.incremental import nested_lr_test, out_of_sample_combination, paired_auc_difference
+from src.models.incremental import (
+    category_levels, level_indicators, nested_lr_test, out_of_sample_combination, paired_auc_difference,
+)
 from src.models.metrics import score_metrics
 from src.monitoring.psi import compute_psi
 
@@ -99,16 +101,9 @@ def calibration_choice(name: str, y_fit, logit_fit, y_eval, logit_eval, config: 
     return {"rows": rows, "deciles": deciles, "method": chosen, "reason": reason, "params": params[chosen]}
 
 
-def _dummies(frame: pd.DataFrame, column: str, columns: list[str] | None = None) -> pd.DataFrame:
-    """One-hot indicators of `column`, dropping the first level; aligned to `columns` if given.
-
-    Levels missing from `columns` are dropped, so a level unseen in the fit half is all zeros.
-    """
-    dummies = pd.get_dummies(frame[column], drop_first=True, dtype=float)
-    dummies.columns = [f"{column}_{c}" for c in dummies.columns]
-    if columns is not None:
-        dummies = dummies.reindex(columns=columns, fill_value=0.0)
-    return dummies.reset_index(drop=True)
+def _dummies(frame: pd.DataFrame, column: str, levels: list) -> pd.DataFrame:
+    """Indicators of `column` coded on the given levels (the first is the reference)."""
+    return level_indicators(frame[column], column, levels).reset_index(drop=True)
 
 
 def incremental_value(name: str, val: pd.DataFrame, logit, fit_mask, eval_mask, config: dict) -> dict:
@@ -122,10 +117,11 @@ def incremental_value(name: str, val: pd.DataFrame, logit, fit_mask, eval_mask, 
     logit = np.asarray(logit, dtype=float)
     y = val["target"].to_numpy()
 
-    nested = nested_lr_test(y, _dummies(val, base_col), logit)
+    nested = nested_lr_test(y, _dummies(val, base_col, category_levels(val[base_col])), logit)
 
-    fit_base = _dummies(val[fit_mask], base_col)
-    eval_base = _dummies(val[eval_mask], base_col, list(fit_base.columns))
+    fit_levels = category_levels(val.loc[fit_mask, base_col])
+    fit_base = _dummies(val[fit_mask], base_col, fit_levels)
+    eval_base = _dummies(val[eval_mask], base_col, fit_levels)
     fit_frame = fit_base.assign(target=y[fit_mask], logit=logit[fit_mask])
     eval_frame = eval_base.assign(target=y[eval_mask], logit=logit[eval_mask])
     oos = out_of_sample_combination(fit_frame, eval_frame, list(fit_base.columns), "logit")

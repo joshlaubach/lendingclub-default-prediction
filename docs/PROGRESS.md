@@ -26,6 +26,11 @@ Verified by the orchestrator:
 - The validation gap of 0.0049 (`gbm_comparison.csv`) and the `home_ownership` weight share of 0.0591 (`lr_coefficients.csv`), both added to the reports, match their files.
 - `models/scores_2016.csv` was deleted locally (ENG-08).
 
+Owner-reported defect, fixed after the pull request opened:
+- The validation incremental test built the eval half's `sub_grade` indicators with a separate `get_dummies(drop_first=True)`. When the eval half lacked the fit half's reference level, a different level was dropped, and its loans were scored as the reference.
+- Both paths now use one helper, `level_indicators`, coded on the fitted levels. A regression test reproduces the owner's example: before the fix the eval base AUC was 0.346, after it is above 0.6.
+- Effect on reported numbers: none. On the real 2015 data, both halves hold all 35 sub-grades with reference A1. The old and new eval-half matrices are identical. The test-block path already used the stored levels.
+
 Deferred:
 - L5, input type checks, goes to M3 with the API schema.
 - L6, the population cache key, and L9, reporting the achieved approval rate, are recorded here for later.

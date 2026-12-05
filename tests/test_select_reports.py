@@ -139,6 +139,30 @@ def test_incremental_value_handles_a_level_unseen_in_the_fit_half():
     assert np.isfinite(out["eval_auc_combined"])
 
 
+def test_incremental_value_keeps_the_fit_reference_when_the_eval_half_lacks_it():
+    # Fit half: A1 (riskiest), B1 (safest), C1. Eval half: B1 and C1 only. Dummies built
+    # separately on the eval half would drop B1 as its reference, then score B1 loans as A1.
+    rng = np.random.default_rng(3)
+    rates = {"A1": 0.40, "B1": 0.05, "C1": 0.20}
+    fit_grades = np.repeat(["A1", "B1", "C1"], 600)
+    eval_grades = np.repeat(["B1", "C1"], 900)
+    grades = np.concatenate([fit_grades, eval_grades])
+    target = (rng.random(len(grades)) < np.array([rates[g] for g in grades])).astype(int)
+    val = pd.DataFrame({"sub_grade": grades, "target": target})
+    fit = np.arange(len(val)) < len(fit_grades)
+    out = incremental_value("x", val, rng.normal(size=len(val)), fit, ~fit, _config())
+    assert out["eval_auc_base"] > 0.6
+
+
+def test_level_indicators_use_the_given_levels_not_the_data():
+    from src.models.incremental import level_indicators
+
+    x = level_indicators(pd.Series(["B1", "C1", "B1", None, "Z9"]), "sub_grade", ["A1", "B1", "C1"])
+    assert list(x.columns) == ["sub_grade_B1", "sub_grade_C1"]
+    assert x["sub_grade_B1"].tolist() == [1.0, 0.0, 1.0, 0.0, 0.0]
+    assert x["sub_grade_C1"].tolist() == [0.0, 1.0, 0.0, 0.0, 0.0]
+
+
 def test_subgroup_auc_is_nan_for_single_class_groups():
     y = np.array([0, 1, 0, 1, 0, 0])
     pred = np.array([0.1, 0.9, 0.2, 0.8, 0.3, 0.4])
