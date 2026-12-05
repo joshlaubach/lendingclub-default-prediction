@@ -62,3 +62,29 @@ Each record states the decision, the context, the alternatives considered and th
   - A full stack with a registry, scheduled jobs and Terraform.
   These were rejected as more to maintain than the project needs.
 - Consequences: Drift monitoring covers inputs only. The project does not claim to monitor real-world accuracy, because no outcome labels come back from the demo.
+
+## ADR-007: Two out-of-time test blocks
+
+- Status: accepted (2026-12-04)
+- Context: The audit (EVAL-01) found text in Notebooks 8 and 9 showing that earlier versions of the pipeline were evaluated on the January to June 2016 test split. Those versions used different models. No current model or threshold choice traces back to the test split. The new application-stage model has never been scored on any 2016 data.
+- Decision:
+  - January to June 2016, labeled with the standard 6-month buffer, stays the primary test block. Its history is recorded in this file.
+  - July to December 2016 is a secondary out-of-time block that nobody has looked at. It is labeled with a 0-month buffer, because a 6-month buffer would push its maturity past the 2018-12-31 data cutoff. With a 0-month buffer, the 2016 default rate falls from 13.74% to 13.65% (`reports/metrics/leakage_buffer_sensitivity.csv`). The block is reported with that caveat.
+  - Both blocks are scored once, after the deployed model is frozen. One evaluation script reads them.
+- Alternatives:
+  - The first-half block only.
+  - The second-half block only, which has the cleanest independence but more label bias.
+- Consequences: The training pipeline needs a third labeled block. The second-half loans must leave the unresolved live book.
+
+## ADR-008: Accepted-only population is documented and compared, not corrected
+
+- Status: accepted (2026-12-04)
+- Context: The models learn from the 8% to 15% of applicants LendingClub approved (audit OBJ-03). The rejected-applications file has 27.6M rows but only eight columns, has no outcome, and has FICO missing for most rejected applications from 2015 on.
+- Decision:
+  - The model card states that the PD is conditional on approval under LendingClub's historical policy.
+  - M2 adds a by-year comparison of accepted and rejected applicants on the shared fields (FICO, DTI, employment length, amount requested).
+  - No reject inference is attempted.
+- Alternatives:
+  - A parcelling-style reject-inference sensitivity, rejected as too costly for its value given the columns available.
+  - A limitation statement only, rejected as too weak an answer to a likely interview question.
+- Consequences: Predictions for applicants unlike past approvals are extrapolation, and the demo says so.

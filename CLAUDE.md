@@ -17,13 +17,15 @@ Read `docs/PROGRESS.md` first in a new session. Update it at the end of every mi
 
 ## 2. Prediction objective
 
-The deployed model estimates the probability that a loan charges off within 24 months of issue, using only information available at the pre-underwriting application stage. LendingClub's own outputs (`grade`, `sub_grade`, `int_rate`, `installment`, and any other underwriting result) are not inputs to the deployed model. They appear only in a separate pricing-aware benchmark. See ADR-001 in `docs/DECISIONS.md`.
+Target state (from M2 onward): the deployed model estimates the probability that a loan charges off within 24 months of issue (or never makes a payment), using only information available at the pre-underwriting application stage. LendingClub's own outputs (`grade`, `sub_grade`, `int_rate`, `installment`, `verification_status`, and any other underwriting result) are not inputs to the deployed model. They appear only in a separate pricing-aware benchmark. See ADR-001 in `docs/DECISIONS.md`.
+
+Current state (until M2 is merged): the existing logistic regression (`models/lr_model_v1.pkl`, 27 WOE inputs) still uses `grade`, `sub_grade`, `int_rate` and `verification_status`. Treat it as the origination-time benchmark.
 
 ## 3. Data and holdout rules
 
-- Splits are by issue date: train 2007 to 2014, validation 2015, test January to June 2016. Later loans are unresolved and never labeled as successes.
+- Splits are by issue date: train 2007 to 2014, validation 2015, primary test January to June 2016. Later loans are unresolved and never labeled as successes. The exception is the secondary test block, July to December 2016, which is labeled with a 0-month buffer (ADR-007).
 - Every model selection, tuning and calibration choice uses the validation split.
-- The test split is scored once per final candidate, at the end of M2. Any further test-set use must be recorded in `docs/DECISIONS.md` with its reason.
+- Both test blocks are scored once, by a single evaluation script, after the deployed model is frozen at the end of M2. Any further test-set use must be recorded in `docs/DECISIONS.md` with its reason.
 - Raw data (`data/raw/`) and model artifacts (`models/`) are never committed.
 
 ## 4. Code conventions
