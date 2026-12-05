@@ -60,7 +60,7 @@ GBM_NOTE = "LightGBM uses validation for early stopping and setting choice, so i
 RUN_RECORD = "selection_run.json"
 
 
-# ---------------------------------------------------------------------------
+#
 # Pure selection rules
 
 
@@ -80,7 +80,7 @@ def choose_window(diff: dict, earlier: str, later: str) -> tuple[str, str]:
     return later, f"interval includes zero, so the later window is taken ({interval})"
 
 
-# ---------------------------------------------------------------------------
+#
 # Populations and cache
 
 
@@ -123,7 +123,7 @@ def population_counts_table(pops: Populations) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-# ---------------------------------------------------------------------------
+#
 # Training window
 
 
@@ -158,7 +158,7 @@ def compare_windows(pops: Populations, config: dict) -> dict:
     return {"fits": fits, "table": table, "chosen": chosen, "reason": reason}
 
 
-# ---------------------------------------------------------------------------
+#
 # Candidates
 
 
@@ -266,7 +266,7 @@ def lr_grids_table(lr: dict[str, dict]) -> pd.DataFrame:
     return pd.concat([fit["grid"].assign(candidate=name) for name, fit in lr.items()], ignore_index=True)
 
 
-# ---------------------------------------------------------------------------
+#
 # Output and run record
 
 
@@ -318,7 +318,7 @@ def write_run_record(writer: OutputWriter, record: dict) -> None:
     (writer.out_dir / RUN_RECORD).write_text(text + "\n", encoding="utf-8")
 
 
-# ---------------------------------------------------------------------------
+#
 # Run
 
 
@@ -403,7 +403,7 @@ def run_selection(config_path: Path, out_dir: Path, cache_dir: Path | None = Non
     return record
 
 
-# ---------------------------------------------------------------------------
+#
 # reject-compare and CLI
 
 
