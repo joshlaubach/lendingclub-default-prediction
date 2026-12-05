@@ -85,3 +85,34 @@ def test_rate_sweep_thresholds_are_fixed_so_approval_rate_tracks_the_target():
     )
     assert abs(overall.loc[0.3] - 0.3) < 0.02
     assert abs(overall.loc[0.7] - 0.7) < 0.02
+
+
+def _with_tiny_group():
+    """Two large groups (A approved 80%, B 60%) plus a 2-loan group whose loans are both approved."""
+    approved = np.r_[np.repeat([True, False], [800, 200]), np.repeat([True, False], [600, 400]), [True, True]]
+    target = np.zeros(len(approved), dtype=int)
+    group = np.r_[["A"] * 1000, ["B"] * 1000, ["TINY"] * 2]
+    return approved, target, group
+
+
+def test_a_tiny_group_becomes_the_reference_without_a_floor():
+    approved, target, group = _with_tiny_group()
+    s = group_summary(approved, target, group).set_index("group")
+    assert s.loc["A", "adverse_impact_ratio"] == 0.8
+
+
+def test_min_reference_n_keeps_tiny_groups_out_of_the_reference():
+    approved, target, group = _with_tiny_group()
+    s = group_summary(approved, target, group, min_reference_n=100).set_index("group")
+    assert s.loc["A", "adverse_impact_ratio"] == 1.0
+    assert np.isclose(s.loc["B", "adverse_impact_ratio"], 0.75)
+    assert bool(s.loc["TINY", "small_group"]) and not bool(s.loc["TINY", "flagged"])
+
+
+def test_bootstrap_interval_contains_the_point_ratio_with_a_floor():
+    approved, target, group = _with_tiny_group()
+    point = group_summary(approved, target, group, min_reference_n=100)
+    draws = bootstrap_group_summary(approved, target, group, 200, 0, min_reference_n=100)
+    s = summarize_group_bootstrap(point, draws, 0.95).set_index("group")
+    assert s.loc["B", "adverse_impact_ratio_ci_low"] < 0.75 < s.loc["B", "adverse_impact_ratio_ci_high"]
+    assert s.loc["B", "adverse_impact_ratio_ci_low"] > 0.65

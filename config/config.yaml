@@ -134,6 +134,10 @@ fairness:
   protected_class_proxies:
     - addr_state
     - home_ownership
+  # Only groups with at least this many loans can be the reference (highest approval rate)
+  # for the adverse impact ratio. At 1,000 loans the standard error of an 80% approval rate
+  # is about 1.3 points. Smaller groups are still reported, marked small_group.
+  min_reference_group_n: 1000
 
 woe:
   n_initial_bins: 10

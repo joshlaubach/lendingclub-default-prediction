@@ -182,6 +182,7 @@ def fairness_tables(name: str, val: pd.DataFrame, pred, config: dict) -> tuple[p
         sweep = rate_sweep(
             pred, val["target"].to_numpy(), labels.to_numpy(), sel["fairness_approval_rates"],
             sel["n_bootstrap"], sel["seed"], sel["confidence"],
+            min_reference_n=int(config["fairness"]["min_reference_group_n"]),
         )
         sweeps.append(sweep.assign(candidate=name, group_type=group_type))
     fairness = pd.concat(sweeps, ignore_index=True)

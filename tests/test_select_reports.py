@@ -74,6 +74,7 @@ def _config():
         },
         "evaluation": {"calibration_bins": 5},
         "monitoring": {"psi_bins": 5, "psi_alert_threshold": 0.25},
+        "fairness": {"min_reference_group_n": 20},
     }
 
 

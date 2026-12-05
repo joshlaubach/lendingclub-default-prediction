@@ -42,9 +42,14 @@ def approval_decision(scores, threshold: float) -> pd.Series:
     return pd.Series(scores <= threshold)
 
 
-def group_summary(approved, target, group) -> pd.DataFrame:
+def group_summary(approved, target, group, min_reference_n: int = 0) -> pd.DataFrame:
     """Per-group approval rate, adverse impact ratio, and observed default
     rate (the legitimate-risk-factor comparison point).
+
+    The adverse impact ratio divides each group's approval rate by the highest approval rate
+    among groups with at least `min_reference_n` rows. Without that floor, a group of two
+    loans that are both approved becomes the reference and every other ratio collapses to its
+    raw approval rate. Groups under the floor are still reported, with `small_group` set.
 
     `approved`, `target`, and `group` accept anything `np.asarray` handles (a Series or a
     plain array), so this also works on the arrays a bootstrap resample hands it.
@@ -55,7 +60,9 @@ def group_summary(approved, target, group) -> pd.DataFrame:
         approval_rate=("approved", "mean"),
         observed_default_rate=("target", "mean"),
     )
-    max_approval = summary["approval_rate"].max()
+    summary["small_group"] = summary["n"] < min_reference_n
+    eligible = summary.loc[~summary["small_group"], "approval_rate"]
+    max_approval = eligible.max() if len(eligible) else summary["approval_rate"].max()
     summary["adverse_impact_ratio"] = summary["approval_rate"] / max_approval
-    summary["flagged"] = summary["adverse_impact_ratio"] < 0.80
+    summary["flagged"] = (summary["adverse_impact_ratio"] < 0.80) & ~summary["small_group"]
     return summary.reset_index().sort_values("adverse_impact_ratio")

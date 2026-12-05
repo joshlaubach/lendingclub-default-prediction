@@ -180,7 +180,8 @@ def _fairness_table(pd_scores: np.ndarray, block: pd.DataFrame, config: dict) ->
     }
     tables = [
         rate_sweep(pd_scores, block["target"].to_numpy(), g.to_numpy(), sel["fairness_approval_rates"],
-                   ev["n_bootstrap"], ev["seed"], ev["confidence"]).assign(group_type=kind)
+                   ev["n_bootstrap"], ev["seed"], ev["confidence"],
+                   min_reference_n=int(config["fairness"]["min_reference_group_n"])).assign(group_type=kind)
         for kind, g in groups.items()
     ]
     return pd.concat(tables, ignore_index=True)
