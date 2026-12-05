@@ -1,8 +1,11 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.models.lr_diagnostics import coefficient_table, correlated_pairs, vif_table
-from src.models.train_logistic import C_GRID, L1_RATIO_GRID, tune_logistic
+from src.models.train_logistic import (
+    C_GRID, L1_RATIO_GRID, load_model, save_model, train_logistic, tune_logistic,
+)
 
 
 def woe_frame(n=3000, seed=0):
@@ -63,12 +66,55 @@ def test_tune_logistic_returns_one_grid_row_per_setting():
     best = tune_logistic(df.iloc[:2000], df.iloc[2000:])
     grid = best["grid"]
     assert len(grid) == len(C_GRID) * len(L1_RATIO_GRID)
-    assert set(grid.columns) == {"l1_ratio", "C", "train_auc", "val_auc", "nonzero"}
+    assert set(grid.columns) == {
+        "l1_ratio", "C", "train_auc", "val_auc", "nonzero",
+        "val_calibration_in_the_large", "val_calibration_slope",
+    }
     assert best["val_auc"] == grid["val_auc"].max()
 
 
-def test_strong_l1_penalty_zeroes_more_coefficients_than_weak():
+def test_lbfgs_fit_matches_the_training_base_rate_at_weak_regularization():
     df = woe_frame()
-    grid = tune_logistic(df.iloc[:2000], df.iloc[2000:])["grid"]
-    l1 = grid[grid["l1_ratio"] == 1.0].sort_values("C")
-    assert l1["nonzero"].iloc[0] < l1["nonzero"].iloc[-1]
+    train = df.iloc[:2000]
+    best = tune_logistic(train, df.iloc[2000:], c_grid=[10.0])
+    mean_pred = best["model"].predict_proba(train[["a", "b", "c"]])[:, 1].mean()
+    assert abs(mean_pred - train["target"].mean()) < 5e-4
+
+
+def test_strong_regularization_gives_calibration_slope_above_one():
+    df = woe_frame()
+    grid = tune_logistic(df.iloc[:2000], df.iloc[2000:])["grid"].sort_values("C")
+    assert grid["val_calibration_slope"].iloc[0] > grid["val_calibration_slope"].iloc[-1]
+
+
+def test_one_se_selection_picks_a_c_no_larger_than_max_auc_selection():
+    df = woe_frame()
+    best = tune_logistic(df.iloc[:2000], df.iloc[2000:], selection="max_auc")
+    one_se = tune_logistic(df.iloc[:2000], df.iloc[2000:], selection="one_se", n_bootstrap=50)
+    assert one_se["C"] <= best["C"]
+    assert one_se["val_auc"] >= one_se["one_se_threshold"]
+    assert one_se["auc_se"] > 0
+
+
+def test_unknown_selection_rule_raises():
+    df = woe_frame()
+    with pytest.raises(ValueError):
+        tune_logistic(df.iloc[:2000], df.iloc[2000:], selection="min_loss")
+
+
+def test_train_logistic_accepts_tuning_keywords_and_reports_selection():
+    df = woe_frame()
+    result = train_logistic(
+        df.iloc[:2000], df.iloc[2000:], c_grid=[0.01, 1.0], selection="one_se", n_bootstrap=20
+    )
+    assert result["hyperparams"]["selection"] == "one_se"
+    assert result["hyperparams"]["C"] in (0.01, 1.0)
+    assert result["feature_columns"] == ["a", "b", "c"]
+
+
+def test_model_pickle_round_trip_through_the_shared_helper(tmp_path):
+    df = woe_frame()
+    result = train_logistic(df.iloc[:2000], df.iloc[2000:], c_grid=[1.0])
+    save_model(result, tmp_path / "m.pkl")
+    loaded = load_model(tmp_path / "m.pkl")
+    assert loaded["hyperparams"] == result["hyperparams"]
