@@ -31,7 +31,10 @@ performance_window:
   data_cutoff_date: "2018-12-31"
 
 # Time-based split, not random k-fold: default risk is macro-driven. Chosen so every
-# split has >= 24 months plus the maturity buffer of history by data_cutoff_date.
+# split has >= 24 months plus the maturity buffer of history by data_cutoff_date. With
+# the 6-month buffer, the primary test block covers January to June 2016 only, because
+# later 2016 loans are not yet mature. July to December 2016 is the secondary test
+# block, labeled with a 0-month buffer (see `secondary_test` below and ADR-007).
 split:
   train_years: [2007, 2014]
   validation_year: 2015
@@ -121,12 +124,13 @@ screen_decisions:
   - column: emp_title
     decision: keep
     reason: >
-      Entered on the application. Kept for now and turned into rule-based occupation
-      groups in Notebook 05; the raw string never reaches a model.
+      Entered on the application. The raw string is excluded from models as free text;
+      no code derives occupation groups from it.
 
 fairness:
-  # Proxies used for disparate-impact screening. addr_state is also a candidate model
-  # feature. See reports/fairness_report.md for the mitigation option.
+  # Proxies used for disparate-impact screening. addr_state is excluded from the
+  # application-time models by policy (ADR-009), so it is audited here but is not a
+  # model input. See reports/fairness_report.md for the mitigation option.
   protected_class_proxies:
     - addr_state
     - home_ownership
@@ -212,3 +216,108 @@ dti_effect:
   n_bootstrap: 200
   confidence: 0.95
   seed: 42
+
+# Secondary out-of-time test block (ADR-007). Labeled with its own maturity buffer
+# because a 6-month buffer would push July to December 2016 past data_cutoff_date.
+secondary_test:
+  start: "2016-07"
+  end: "2016-12"
+  maturity_buffer_months: 0
+
+# Application-time model definition (ADR-009). The deployed model sees only what an
+# applicant supplies before underwriting. Every candidate column is either excluded
+# below, derived, or allowed.
+application_model:
+  excluded_underwriting_outputs:
+    - {column: grade, reason: "Assigned by LendingClub underwriting (OBJ-01)."}
+    - {column: sub_grade, reason: "Assigned by LendingClub underwriting (OBJ-01)."}
+    - {column: int_rate, reason: "Set by LendingClub underwriting; rebuildable from installment, funded_amnt and term (OBJ-01, OBJ-02)."}
+    - {column: installment, reason: "Computed from the approved amount, rate and term (OBJ-02)."}
+    - {column: funded_amnt, reason: "Amount LendingClub approved, not what the applicant asked for (OBJ-01)."}
+    - {column: funded_amnt_inv, reason: "Amount investors funded, an outcome of underwriting (OBJ-01)."}
+    - {column: verification_status, reason: "Result of LendingClub income verification (OBJ-01)."}
+    - {column: verification_status_joint, reason: "Result of LendingClub verification on a joint application (OBJ-01)."}
+    - {column: initial_list_status, reason: "Platform listing decision, not an applicant input (OBJ-01)."}
+    - {column: disbursement_method, reason: "Platform servicing choice, not an applicant input (OBJ-01)."}
+
+  # One shared reason: each column below is 100% missing or constant in the 2007 to 2014
+  # training years (OBJ-06), so no model can learn from it. The demo accepts individual
+  # applications only, which also removes the joint-applicant fields.
+  excluded_untrainable:
+    - all_util
+    - annual_inc_joint
+    - dti_joint
+    - il_util
+    - inq_fi
+    - inq_last_12m
+    - max_bal_bc
+    - mths_since_rcnt_il
+    - open_acc_6m
+    - open_act_il
+    - open_il_12m
+    - open_il_24m
+    - open_rv_12m
+    - open_rv_24m
+    - revol_bal_joint
+    - sec_app_chargeoff_within_12_mths
+    - sec_app_collections_12_mths_ex_med
+    - sec_app_earliest_cr_line
+    - sec_app_fico_range_high
+    - sec_app_fico_range_low
+    - sec_app_inq_last_6mths
+    - sec_app_mort_acc
+    - sec_app_mths_since_last_major_derog
+    - sec_app_num_rev_accts
+    - sec_app_open_acc
+    - sec_app_open_act_il
+    - sec_app_revol_util
+    - total_bal_il
+    - total_cu_tl
+    - verification_status_joint
+    - application_type
+    - disbursement_method
+
+  excluded_policy:
+    - {column: addr_state, reason: "Fairness proxy, excluded on the same grounds as zip_code (ADR-009)."}
+    - {column: emp_title, reason: "Free text with very high cardinality."}
+    - {column: desc, reason: "Free text."}
+    - {column: fico_range_low, reason: "Replaced by the derived fico_score."}
+    - {column: fico_range_high, reason: "Replaced by the derived fico_score."}
+    - {column: earliest_cr_line, reason: "Replaced by the derived credit_history_months (OBJ-05)."}
+
+  derived_features:
+    fico_score: "Mean of fico_range_low and fico_range_high."
+    credit_history_months: "Whole months from earliest_cr_line to issue_d; missing when either date is missing or unparseable."
+
+  feature_sets:
+    compact:
+      - fico_score
+      - annual_inc
+      - dti
+      - loan_amnt
+      - term
+      - purpose
+      - emp_length
+      - revol_util
+      - inq_last_6mths
+      - credit_history_months
+      - delinq_2yrs
+      - acc_open_past_24mths
+      - home_ownership
+    compact_no_home:
+      - fico_score
+      - annual_inc
+      - dti
+      - loan_amnt
+      - term
+      - purpose
+      - emp_length
+      - revol_util
+      - inq_last_6mths
+      - credit_history_months
+      - delinq_2yrs
+      - acc_open_past_24mths
+    full: all_allowed
+
+  # Candidate training-window starts, chosen later on validation.
+  training_window_starts: ["2007-06", "2012-07"]
