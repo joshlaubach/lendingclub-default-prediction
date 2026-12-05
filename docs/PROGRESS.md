@@ -2,10 +2,34 @@
 
 ## Current state
 
-- Milestone: M2 close-out. The model `pd-app-v1` is frozen and both 2016 test blocks have been scored once.
-- Next: independent review of the M2 diff, the report fixes DOC-01 to DOC-10, then the M2 pull request.
+- Milestone: M2 complete on `feat/m2-application-model`, awaiting the owner's approval to push and open the pull request.
+- Next: M3, the FastAPI service. It needs the open items in `docs/REQUIREMENTS.md` section 5.
 
 ## Log
+
+### 2026-12-04: M2 review and close-out
+
+Agents:
+- Sonnet `mle-reviewer`, read-only: independent review of the M2 diff at `2089bf8`. Result: approve with warnings, no Critical or High findings, 4 Medium and 11 Low.
+- Sonnet, worktree `m2/review-fixes`: fixed the 4 Medium findings and L4, L7, L8, L11.
+- Sonnet, worktree `m2/docfix`: fixed DOC-01 to DOC-10 in the reports, the README and the notebook templates that generate them. No notebook was run.
+- Opus: confirmed M1 to M3 in the code before delegating, checked both diffs and every number the doc fixes added, merged, and recorded L1, L2 and L10 as known limits in ADR-010.
+
+Review fixes:
+- The test-evaluation attempt ledger has a fixed location (`reports/metrics/m2/test/attempt_log.csv`). Any earlier attempt, including a crashed one, blocks a new run without `--rerun-reason`. A rerun writes to `attempt_<n>/` and never overwrites.
+- `evaluate_test` refuses an artifact whose `raw_data_sha256` differs from the current raw file. New artifacts also record a hash of the population config sections. `pd-app-v1` predates this, so it gets a warning.
+- The adverse impact ratio is undefined (NaN, `no_eligible_reference`) when no group meets the reference floor, instead of using a small group.
+
+Verified by the orchestrator:
+- The full suite on the merged branch has 322 passing tests.
+- Against the real ledger, with the data loader replaced so it raises, `run_evaluation` refused both the default output folder and a different one. The ledger was unchanged and the loader was never reached. The raw-data hash check passed.
+- The validation gap of 0.0049 (`gbm_comparison.csv`) and the `home_ownership` weight share of 0.0591 (`lr_coefficients.csv`), both added to the reports, match their files.
+- `models/scores_2016.csv` was deleted locally (ENG-08).
+
+Deferred:
+- L5, input type checks, goes to M3 with the API schema.
+- L6, the population cache key, and L9, reporting the achieved approval rate, are recorded here for later.
+- Notebook 2, cell 38 still says July to December 2016 is in the live book. It is corrected in M6.
 
 ### 2026-12-04: M2 freeze and test evaluation
 
