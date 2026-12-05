@@ -119,6 +119,10 @@ Each record states the decision, the context, the alternatives considered and th
   - **Comparison models at test time.** Each comparison model is calibrated on 2015 with the deployed model's method, so Brier score and log loss compare like with like. AUC and KS do not depend on calibration.
   - **Adverse impact reference.** Only groups with at least 1,000 loans can be the reference group (`fairness.min_reference_group_n`). Before this, the 2-loan "OTHER" home-ownership group became the reference in some bootstrap resamples, which made the lower interval bounds of the other groups wrong. The point estimates were not affected.
 - Results: `reports/metrics/m2/window_comparison.csv` and `calibration_choice.csv`. The window rule chose 2012-07 because the interval of the AUC difference included zero. The calibration rule chose intercept shift for all three deployable models, because Platt scaling did not clear the tolerance.
+- Known limits, raised by the independent M2 review:
+  - The out-of-sample incremental test on validation favours our model slightly. Its C and training window were chosen on all of 2015, while the one-hot `sub_grade` base has nothing to tune. The test-block gains have no such bias, because the combiners were fitted on 2015 and applied unchanged.
+  - On the test blocks, the likelihood-ratio statistic (`in_sample_*` columns) refits on the block itself. It shows the added term is not zero on that block. The out-of-sample evidence is the AUC gain.
+  - The primary block is not untouched. Earlier models were scored on January to June 2016, and its default rate was seen during M1 (ADR-007). No choice for the deployed model used it.
 - Consequences: The deployed model trains on 405,287 loans issued from July 2012 to December 2014. Notebook 9's fairness tables keep their old behaviour unless they pass `min_reference_n`.
 
 ## ADR-011: Deployed model is the compact set without home ownership
