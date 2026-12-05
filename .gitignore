@@ -20,3 +20,8 @@ reports/scoring/*
 .ipynb_checkpoints/
 .pytest_cache/
 .claude/
+
+# Coverage data
+.coverage
+.coverage.*
+htmlcov/
