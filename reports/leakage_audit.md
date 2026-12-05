@@ -4,7 +4,7 @@
 
 This review removes fields that would not be known when a loan application is reviewed. Using later payment or collections information would make the model look more accurate than it would be in a real lending decision.
 
-The source data has 151 columns. The project removed 38 later-life fields, 6 fields excluded by policy, and 0 fields dropped after the empirical screen, leaving 107 columns for further review.
+The source data has 151 columns. The project removed 38 later-life fields, 6 fields excluded by policy, and 0 fields dropped after the empirical screen, leaving 107 columns for further review. Two of them, `issue_d` and `loan_status`, define the label and the splits, so the empirical screen skips them (`LABEL_COLUMNS` in `src/data/leakage_audit.py`). That leaves 105 columns to screen.
 
 ## Default label
 
@@ -33,7 +33,7 @@ column
 int_rate           0.00                      NaN                     11.4  0.654346          NaN     keep  Set by LendingClub at origination, so not leakage. It encodes the platform's own credit model, which limits how its coefficient can be read (Notebook 01, 5.3).\n
 grade              0.00                      NaN                     11.4  0.647453          NaN     keep                                                                                                             Assigned at origination; same circularity as int_rate.
 sub_grade          0.00                      NaN                     11.4  0.653763          NaN     keep                                                                                                             Assigned at origination; same circularity as int_rate.
-emp_title          5.88                     14.4                     11.2  0.530844          3.2     keep                      Entered on the application. Kept for now and turned into rule-based occupation groups in Notebook 05; the raw string never reaches a model.\n
+emp_title          5.88                     14.4                     11.2  0.530844          3.2     keep                                      Entered on the application. The raw string is excluded from models as free text; no code derives occupation groups from it.\n
 emp_length         4.50                     14.9                     11.2  0.520447          3.7     keep        A null means the borrower left it blank on the application, which is known at origination. The higher default rate for blanks is a real applicant signal.\n
 ```
 
