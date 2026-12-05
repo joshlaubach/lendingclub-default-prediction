@@ -2,10 +2,20 @@
 
 ## Current state
 
-- Milestone: M2 in progress. Selection on validation is done; awaiting the owner's choice of deployed model (with or without `home_ownership`).
-- Next: freeze the model (`final_model` in the config), run `finalize`, then `evaluate_test` once on both 2016 blocks.
+- Milestone: M2 close-out. The model `pd-app-v1` is frozen and both 2016 test blocks have been scored once.
+- Next: independent review of the M2 diff, the report fixes DOC-01 to DOC-10, then the M2 pull request.
 
 ## Log
+
+### 2026-12-04: M2 freeze and test evaluation
+
+Owner decision at the M2 gate: the compact model without `home_ownership`, with the LightGBM gap reported and no input added (ADR-011).
+
+Runs:
+- `python -m src.pipeline.finalize` at commit `2bc8141`. Parity between the JSON scorer and scikit-learn on 20,000 validation rows: largest difference 1.67e-16 (`reports/metrics/m2/parity.json`). The artifact and comparison-model hashes were re-checked against the manifest by a separate script.
+- `python -m src.pipeline.evaluate_test --artifact models/pd-app-v1 --confirm-frozen`, once. `reports/metrics/m2/test/attempt_log.csv` has one row. `test_evaluation.json` records `git_dirty: true`: the only uncommitted files were the untracked finalize outputs `parity.json` and `final_model_summary.json`.
+
+Results are in `reports/metrics/m2/test/`. They are final: nothing is retuned after this run.
 
 ### 2026-12-04: M2 selection on validation
 
