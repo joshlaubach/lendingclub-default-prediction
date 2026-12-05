@@ -1,0 +1,15 @@
+candidate,group_type,group,n,n_default,auc
+compact,home_ownership_group,OTHER,2,0,
+compact,home_ownership_group,OWN_OR_MORTGAGE,253449,29707,0.6743709921179916
+compact,home_ownership_group,RENT,167644,26635,0.6597567892194514
+compact,region,Midwest,76331,10005,0.6814191771828105
+compact,region,Northeast,85174,11389,0.6694869601567699
+compact,region,South,152684,20824,0.6693120230588923
+compact,region,West,106906,14124,0.6801636699410336
+compact_no_home,home_ownership_group,OTHER,2,0,
+compact_no_home,home_ownership_group,OWN_OR_MORTGAGE,253449,29707,0.6731928194510068
+compact_no_home,home_ownership_group,RENT,167644,26635,0.6574663166398147
+compact_no_home,region,Midwest,76331,10005,0.6782787435097697
+compact_no_home,region,Northeast,85174,11389,0.6659273320543113
+compact_no_home,region,South,152684,20824,0.6670244405395331
+compact_no_home,region,West,106906,14124,0.6730846119919659

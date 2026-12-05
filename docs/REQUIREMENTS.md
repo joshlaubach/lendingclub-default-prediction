@@ -57,3 +57,4 @@ Turn this research project into a production-style ML system that supports appli
 |---|---|---|
 | 2026-12-04 | Initial requirements | Owner |
 | 2026-12-04 | M1 gate: two out-of-time test blocks (ADR-007); accepted-only population documented and compared, no reject inference (ADR-008) | Owner |
+| 2026-12-04 | M2 gate: deployed model is the compact set without `home_ownership`; the LightGBM gap is reported, no input added (ADR-011) | Owner |

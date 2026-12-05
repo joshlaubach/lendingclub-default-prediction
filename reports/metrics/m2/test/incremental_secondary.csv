@@ -1,0 +1,2 @@
+base_column,auc_base,auc_combined,auc_gain,ci_low,ci_high,confidence,in_sample_lr_statistic,in_sample_df,in_sample_p_value,in_sample_llf_base,in_sample_llf_full
+sub_grade,0.6696063934407612,0.6803702418369667,0.010763848396205478,0.009321844474947136,0.012129229492526086,0.95,1146.8999661596317,1,2.1165871063011465e-251,-75820.91112681612,-75247.4611437363

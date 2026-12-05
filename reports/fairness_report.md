@@ -48,7 +48,7 @@ settle the fairness question: housing status is a well-documented socioeconomic-
 proxy, and part of the gap could still reflect the model over-weighting features that
 correlate with it. `home_ownership` is itself a model input: `home_ownership_woe` has a
 coefficient of -0.2464, the sixth largest of the 27 features by absolute size (5.9% of
-total weight, see the model card). Part of the approval-rate gap therefore comes from the
+total weight, `weight_share` 0.0591 in `reports/metrics/lr_coefficients.csv`, Notebook 6, Section 3). Part of the approval-rate gap therefore comes from the
 model reading housing status directly, not only from other correlated features.
 
 ## Comparison With the Benchmark Model
@@ -77,9 +77,10 @@ lower. Choosing the logistic regression does not cost anything on this finding.
    carries for reduced proxy-discrimination exposure on the one grouping this audit did
    flag. This is the most directly relevant option of the three, since it addresses the
    actual flagged variable rather than one that was not flagged.
-3. **Remove `addr_state` from the model**: `addr_state` is also a kept model feature
-   (screened in Notebook 5) and a fairness-audit variable, but no region is flagged here,
-   so this trade is speculative unless a future audit flags one.
+3. **Remove `addr_state` from the model**: `addr_state` is not an input to the logistic
+   regression (it was screened out in Notebook 5 with an information value of 0.0027,
+   `reports/metrics/woe_iv_summary.csv`). Only the LightGBM benchmark uses it. No region
+   is flagged here, so this trade is speculative unless a future audit flags one.
 4. **Fairness-aware regularization**: add a penalty term during logistic regression
    fitting that constrains the coefficient vector's correlation with group membership,
    trading a small amount of AUC for a smaller disparate-impact gap.

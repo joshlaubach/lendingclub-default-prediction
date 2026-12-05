@@ -26,15 +26,18 @@ and governance approval before it can be used to make real credit decisions.
 
 ## Important Limits
 
-- The historical test set contains loans issued through 2016. It does not show
-  how well the model would work for applications in 2026.
+- The historical test set contains loans issued from January to June 2016. It
+  does not show how well the model would work for applications in 2026.
 - The default label marks a loan as bad when it charged off within 24 months of
-  issue. The raw data has no charge-off date, so the date of the last payment
+  issue, or when it charged off without ever making a payment. The raw data has
+  no charge-off date, so the date of the last payment
   stands in for it. A production version should use dated performance records
   to measure default at the exact 24-month deadline for every loan.
-- The test set covers loans issued from January to June 2016. Later 2016 loans
-  are held out because their charge-offs were not yet recorded at the data
-  cutoff.
+- The primary test set covers loans issued from January to June 2016. Loans
+  issued from July to December 2016 form a secondary test block. Their labels
+  use no maturity buffer, because a 6-month buffer would push them past the
+  data cutoff, so the block carries more label bias (ADR-007 in
+  `docs/DECISIONS.md`).
 - The fairness report identifies a potential concern for renters under its
   example approval rule. That result needs formal review before any release.
 - The project can score files in batches. It does not include a production

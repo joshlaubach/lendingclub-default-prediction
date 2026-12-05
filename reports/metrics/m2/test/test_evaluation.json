@@ -1,0 +1,53 @@
+{
+  "version": "pd-app-v1",
+  "artifact_sha256": "daee6bdfd93b41bcdeee81aa39a7c4bb7321976d7466436eab689c8d5af32e1c",
+  "git_sha": "2bc81412052065d28ad5fcea4a3c002ee29aa5ac",
+  "git_dirty": true,
+  "config_sha256": "c7eca226fe034162801ef91c9d8e685a816574ca34b75075bfdaf0dbd217dc27",
+  "raw_data_sha256": "3eae03c28fd9d2e8a076ebeb73507e8d4d0f44d90500decdb0936e0933d1f36a",
+  "evaluated_utc": "2026-12-05T04:37:30.441912+00:00",
+  "rerun_reason": null,
+  "blocks": {
+    "primary": {
+      "rows": 231741,
+      "default_rate": 0.13744654592842873,
+      "issue_month_min": "2016-01",
+      "issue_month_max": "2016-06",
+      "deployed_metrics": {
+        "n": 231741,
+        "observed_rate": 0.13744654592842873,
+        "mean_pred": 0.12751795271274574,
+        "calibration_in_the_large": -0.009928593215682985,
+        "roc_auc": 0.669236873846625,
+        "pr_auc": 0.23602771095295078,
+        "ks": 0.24336492688391193,
+        "brier": 0.11348105726284721,
+        "log_loss": 0.3789532041301945,
+        "calibration_slope": 1.0496371118424666,
+        "calibration_intercept": 0.17942284215677992
+      }
+    },
+    "secondary": {
+      "rows": 202666,
+      "default_rate": 0.13540998490126613,
+      "issue_month_min": "2016-07",
+      "issue_month_max": "2016-12",
+      "deployed_metrics": {
+        "n": 202666,
+        "observed_rate": 0.13540998490126613,
+        "mean_pred": 0.12590718419197455,
+        "calibration_in_the_large": -0.009502800709291576,
+        "roc_auc": 0.651553989424857,
+        "pr_auc": 0.21884964617909264,
+        "ks": 0.2173663844730287,
+        "brier": 0.1131214181082229,
+        "log_loss": 0.379708818240859,
+        "calibration_slope": 0.9748974897049655,
+        "calibration_intercept": 0.040815708477914124
+      }
+    }
+  },
+  "notes": [
+    "The secondary block (July to December 2016) is labeled with a 0-month maturity buffer (ADR-007), so its default rate is slightly understated against the primary block."
+  ]
+}

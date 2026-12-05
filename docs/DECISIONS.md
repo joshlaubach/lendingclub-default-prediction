@@ -88,3 +88,51 @@ Each record states the decision, the context, the alternatives considered and th
   - A parcelling-style reject-inference sensitivity, rejected as too costly for its value given the columns available.
   - A limitation statement only, rejected as too weak an answer to a likely interview question.
 - Consequences: Predictions for applicants unlike past approvals are extrapolation, and the demo says so.
+
+## ADR-009: Application-time feature sets
+
+- Status: proposed (2026-12-04). The orchestrator decided this within the approved M2 scope. The owner reviews it at the M2 gate.
+- Context: ADR-001 and ADR-002 call for a full application-time model and a compact public model. The audit identified which columns are underwriting outputs (OBJ-01, OBJ-02), which are empty or constant in the training years (OBJ-06), and which encode information badly (OBJ-05, FIT-02).
+- Decision:
+  - **Excluded as underwriting outputs:** `grade`, `sub_grade`, `int_rate`, `installment`, `funded_amnt`, `funded_amnt_inv`, `verification_status`, `verification_status_joint`, `initial_list_status`, `disbursement_method`.
+  - **Excluded as untrainable:** fields 100% missing in 2007 to 2014 (the joint-applicant, `sec_app_*` and newer bureau fields such as `open_acc_6m`) and fields with one value (`application_type`, `disbursement_method`). The demo accepts individual applications only.
+  - **Excluded by policy:** `addr_state`, a fairness proxy, on the same grounds as `zip_code`. `emp_title` and `desc` are free text.
+  - **Derived:**
+    - `fico_score` is the midpoint of `fico_range_low` and `fico_range_high`, which replaces both.
+    - `credit_history_months` is months from `earliest_cr_line` to the issue month.
+  - **Compact set,** chosen in advance for being understandable, not searched on data: `fico_score`, `annual_inc`, `dti`, `loan_amnt`, `term`, `purpose`, `emp_length`, `revol_util`, `inq_last_6mths`, `credit_history_months`, `delinq_2yrs`, `acc_open_past_24mths`, and `home_ownership` in one of the two variants. That is 12 inputs, or 13 with home ownership.
+  - **Full set:** every remaining application-time column, after the IV screen refit on the training window.
+- Alternatives:
+  - Choosing compact inputs by forward selection on validation AUC. This was rejected because the inputs would be harder to explain and the choice would add selection optimism.
+  - Keeping `addr_state`. This was rejected because state is a known redlining proxy and its IV is 0.0027.
+- Consequences: The public form has about 12 fields. All exclusions live in `config/config.yaml`, and a test checks them.
+
+## ADR-010: M2 selection methodology
+
+- Status: accepted (2026-12-04). The orchestrator decided these within the approved M2 scope. Each rule was committed to `config/config.yaml` (`model_selection`, commit `ab82c05`) before the first selection run.
+- Context: The audit found that `liblinear` penalizes the intercept and that the current model understates risk (FIT-01, CAL-01). It also found that the training years mix two eras of bureau-field coverage (OBJ-06).
+- Decision:
+  - **Fit.** L2 logistic regression with `lbfgs`, which leaves the intercept unpenalized. L1 is dropped. C is the value with the best validation AUC. The one-standard-error rule is not used, because stronger regularization worsens the calibration slope.
+  - **Training window.** The compact model is fitted on 2007-06 onward and on 2012-07 onward. The later window is taken unless the earlier one has a higher validation AUC with a bootstrap interval that excludes zero.
+  - **Calibration.** Intercept shift and Platt scaling are fitted on January to June 2015 and compared with no calibration on July to December 2015 by log loss. A more complex method must lower log loss by more than 0.0001. The chosen calibrator is then refitted on all of 2015.
+  - **Incremental value.** The base model is one-hot `sub_grade`. The added term is our model's logit. The likelihood-ratio test uses all of 2015, and the out-of-sample AUC gain fits on the first half and scores the second.
+  - **Comparison models at test time.** Each comparison model is calibrated on 2015 with the deployed model's method, so Brier score and log loss compare like with like. AUC and KS do not depend on calibration.
+  - **Adverse impact reference.** Only groups with at least 1,000 loans can be the reference group (`fairness.min_reference_group_n`). Before this, the 2-loan "OTHER" home-ownership group became the reference in some bootstrap resamples, which made the lower interval bounds of the other groups wrong. The point estimates were not affected.
+- Results: `reports/metrics/m2/window_comparison.csv` and `calibration_choice.csv`. The window rule chose 2012-07 because the interval of the AUC difference included zero. The calibration rule chose intercept shift for all three deployable models, because Platt scaling did not clear the tolerance.
+- Known limits, raised by the independent M2 review:
+  - The out-of-sample incremental test on validation favours our model slightly. Its C and training window were chosen on all of 2015, while the one-hot `sub_grade` base has nothing to tune. The test-block gains have no such bias, because the combiners were fitted on 2015 and applied unchanged.
+  - On the test blocks, the likelihood-ratio statistic (`in_sample_*` columns) refits on the block itself. It shows the added term is not zero on that block. The out-of-sample evidence is the AUC gain.
+  - The primary block is not untouched. Earlier models were scored on January to June 2016, and its default rate was seen during M1 (ADR-007). No choice for the deployed model used it.
+- Consequences: The deployed model trains on 405,287 loans issued from July 2012 to December 2014. Notebook 9's fairness tables keep their old behaviour unless they pass `min_reference_n`.
+
+## ADR-011: Deployed model is the compact set without home ownership
+
+- Status: accepted (2026-12-04, owner decision at the M2 gate).
+- Context: On 2015 validation (`reports/metrics/m2/candidates_validation.csv`, `fairness.csv`), adding `home_ownership` raises AUC from 0.6700 to 0.6741. At a hypothetical 80% approval rate it lowers renters' approval rate relative to owners from 0.928 to 0.817, and at 70% to 0.745, below the four-fifths guideline. Renters' observed default rate is 15.9% against 11.7% for owners and mortgage holders.
+- Decision:
+  - The deployed model is `compact_no_home`: 12 inputs, trained from July 2012, calibrated by intercept shift (ADR-010). Version `pd-app-v1`.
+  - The 0.03 AUC gap to the application-time LightGBM is reported as the measured cost of an interpretable, form-sized model. No input is added after seeing validation results. A loan-to-income input is listed as future work.
+- Alternatives:
+  - The compact model with `home_ownership`. Rejected: a gain of 0.004 AUC does not justify a known wealth and race proxy that pushes renters below the four-fifths guideline.
+  - Adding loan-to-income now. Rejected: it would be chosen after seeing validation, which weakens the claim that the inputs were fixed in advance.
+- Consequences: The demo form has 12 fields. The model card reports the renter approval ratio and the region ratios. `home_ownership` is still audited as a fairness proxy.
