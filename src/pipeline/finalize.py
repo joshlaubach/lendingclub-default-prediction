@@ -150,30 +150,21 @@ def _fit_deployed(train: pd.DataFrame, val: pd.DataFrame, dtype_map: dict, confi
     return fitted, calibration
 
 
-def run_finalize(config: dict, *, config_path: str | Path, models_dir: str | Path = "models",
-                 out_dir: str | Path = "reports/metrics/m2") -> dict:
-    """Fit, export, check parity and freeze the comparison models. Returns the summary."""
-    final = validate_final_model(config)
-    config_path, out_dir = Path(config_path), Path(out_dir)
-    artifact_dir = Path(models_dir) / final["version"]
-    if artifact_dir.exists():
-        raise PipelineError(f"{artifact_dir} already exists; choose a new final_model.version")
-
+def _load_splits(config: dict, final: dict):
+    """Train (restricted to the chosen window) and validation. No test block is built."""
     raw = load_accepted_loans(config, downcast=True)
     pops = prepare_populations(raw, config, include_test=False)
     train = restrict_training_window(pops.train, final["training_window_start"])
-    val = pops.val
-    if train["target"].nunique() < 2 or val["target"].nunique() < 2:
+    if train["target"].nunique() < 2 or pops.val["target"].nunique() < 2:
         raise PipelineError("training window or validation split lacks one of the two classes")
+    return train, pops.val, pops.dtype_map
 
-    fitted, calibration = _fit_deployed(train, val, pops.dtype_map, config, final)
-    val_pd = apply_calibration(fitted["val_logit"], calibration)
-    val_metrics = score_metrics(val["target"], val_pd)
-    raw_inputs = [c[: -len("_woe")] for c in fitted["feature_columns"]]
-    schema = build_input_schema(fitted["woe_map"], raw_inputs, train)
 
+def _frozen_objects(final: dict, config: dict, fitted: dict, calibration: dict, train: pd.DataFrame,
+                    val: pd.DataFrame, dtype_map: dict, raw_inputs: list[str], val_pd: np.ndarray):
+    """The pickled comparison models and combiners, plus the calibrated validation PDs of the rest."""
     entries, comparison_val_pds = fit_comparison_models(
-        train, val, pops.dtype_map, config, deployed_feature_set=final["feature_set"], method=final["calibration"],
+        train, val, dtype_map, config, deployed_feature_set=final["feature_set"], method=final["calibration"],
     )
     base_col = config["model_selection"][INCREMENTAL_BASE_KEY]
     numeric_inputs = [c for c in raw_inputs if c in fitted["woe_map"]["numeric"]]
@@ -185,11 +176,12 @@ def run_finalize(config: dict, *, config_path: str | Path, models_dir: str | Pat
         "val_inputs": val[numeric_inputs].reset_index(drop=True),
         "raw_inputs": raw_inputs,
     }
+    return frozen, comparison_val_pds
 
-    metadata = clean_json({
-        **_metadata(final, config_path, config, fitted, calibration, train, val_metrics), "input_schema": schema,
-    })
-    manifest_metadata = {k: v for k, v in metadata.items() if k != "input_schema"}
+
+def _write_artifact(artifact_dir: Path, frozen: dict, fitted: dict, calibration: dict, metadata: dict,
+                    manifest_metadata: dict, val: pd.DataFrame, raw_inputs: list[str]) -> tuple[dict, dict]:
+    """Write the pickle, artifact and manifest, then run parity. Removes the directory on any failure."""
     try:
         artifact_dir.mkdir(parents=True)
         save_pickle(frozen, artifact_dir / COMPARISON_FILE)
@@ -203,17 +195,12 @@ def run_finalize(config: dict, *, config_path: str | Path, models_dir: str | Pat
     except Exception:
         shutil.rmtree(artifact_dir, ignore_errors=True)
         raise
+    return manifest, parity
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "parity.json").write_text(json.dumps(clean_json(parity), indent=2), encoding="utf-8")
-    if not parity["pass"]:
-        shutil.rmtree(artifact_dir, ignore_errors=True)
-        raise PipelineError(f"parity failed: max abs PD difference {parity['max_abs_diff']:.3e} > {PARITY_TOLERANCE}")
 
-    comparison_validation = {
-        name: score_metrics(val["target"], pd_) for name, pd_ in {DEPLOYED: val_pd, **comparison_val_pds}.items()
-    }
-    summary = {
+def _build_summary(manifest_metadata: dict, manifest: dict, parity: dict, artifact_dir: Path,
+                   raw_inputs: list[str], val: pd.DataFrame, val_metrics: dict, comparison_validation: dict) -> dict:
+    return {
         **{k: manifest_metadata[k] for k in (
             "version", "objective", "feature_set", "training_window_start", "training_window_end", "C",
             "calibration", "train_rows", "train_default_rate", "git_sha", "git_dirty", "config_sha256",
@@ -229,7 +216,49 @@ def run_finalize(config: dict, *, config_path: str | Path, models_dir: str | Pat
         "comparison_models_sha256": manifest_metadata["comparison_models_sha256"],
         "artifact_dir": str(artifact_dir),
     }
-    (out_dir / "final_model_summary.json").write_text(json.dumps(clean_json(summary), indent=2), encoding="utf-8")
+
+
+def _write_json(path: Path, payload: dict) -> None:
+    path.write_text(json.dumps(clean_json(payload), indent=2), encoding="utf-8")
+
+
+def run_finalize(config: dict, *, config_path: str | Path, models_dir: str | Path = "models",
+                 out_dir: str | Path = "reports/metrics/m2") -> dict:
+    """Fit, export, check parity and freeze the comparison models. Returns the summary."""
+    final = validate_final_model(config)
+    config_path, out_dir = Path(config_path), Path(out_dir)
+    artifact_dir = Path(models_dir) / final["version"]
+    if artifact_dir.exists():
+        raise PipelineError(f"{artifact_dir} already exists; choose a new final_model.version")
+
+    train, val, dtype_map = _load_splits(config, final)
+    fitted, calibration = _fit_deployed(train, val, dtype_map, config, final)
+    val_pd = apply_calibration(fitted["val_logit"], calibration)
+    val_metrics = score_metrics(val["target"], val_pd)
+    raw_inputs = [c[: -len("_woe")] for c in fitted["feature_columns"]]
+    schema = build_input_schema(fitted["woe_map"], raw_inputs, train)
+    frozen, comparison_val_pds = _frozen_objects(
+        final, config, fitted, calibration, train, val, dtype_map, raw_inputs, val_pd)
+
+    metadata = clean_json({
+        **_metadata(final, config_path, config, fitted, calibration, train, val_metrics), "input_schema": schema,
+    })
+    manifest_metadata = {k: v for k, v in metadata.items() if k != "input_schema"}
+    manifest, parity = _write_artifact(
+        artifact_dir, frozen, fitted, calibration, metadata, manifest_metadata, val, raw_inputs)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    _write_json(out_dir / "parity.json", parity)
+    if not parity["pass"]:
+        shutil.rmtree(artifact_dir, ignore_errors=True)
+        raise PipelineError(f"parity failed: max abs PD difference {parity['max_abs_diff']:.3e} > {PARITY_TOLERANCE}")
+
+    comparison_validation = {
+        name: score_metrics(val["target"], pd_) for name, pd_ in {DEPLOYED: val_pd, **comparison_val_pds}.items()
+    }
+    summary = _build_summary(manifest_metadata, manifest, parity, artifact_dir, raw_inputs, val, val_metrics,
+                             comparison_validation)
+    _write_json(out_dir / "final_model_summary.json", summary)
     logger.info("exported %s to %s", final["version"], artifact_dir)
     return summary
 
