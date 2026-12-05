@@ -120,3 +120,15 @@ Each record states the decision, the context, the alternatives considered and th
   - **Adverse impact reference.** Only groups with at least 1,000 loans can be the reference group (`fairness.min_reference_group_n`). Before this, the 2-loan "OTHER" home-ownership group became the reference in some bootstrap resamples, which made the lower interval bounds of the other groups wrong. The point estimates were not affected.
 - Results: `reports/metrics/m2/window_comparison.csv` and `calibration_choice.csv`. The window rule chose 2012-07 because the interval of the AUC difference included zero. The calibration rule chose intercept shift for all three deployable models, because Platt scaling did not clear the tolerance.
 - Consequences: The deployed model trains on 405,287 loans issued from July 2012 to December 2014. Notebook 9's fairness tables keep their old behaviour unless they pass `min_reference_n`.
+
+## ADR-011: Deployed model is the compact set without home ownership
+
+- Status: accepted (2026-12-04, owner decision at the M2 gate).
+- Context: On 2015 validation (`reports/metrics/m2/candidates_validation.csv`, `fairness.csv`), adding `home_ownership` raises AUC from 0.6700 to 0.6741. At a hypothetical 80% approval rate it lowers renters' approval rate relative to owners from 0.928 to 0.817, and at 70% to 0.745, below the four-fifths guideline. Renters' observed default rate is 15.9% against 11.7% for owners and mortgage holders.
+- Decision:
+  - The deployed model is `compact_no_home`: 12 inputs, trained from July 2012, calibrated by intercept shift (ADR-010). Version `pd-app-v1`.
+  - The 0.03 AUC gap to the application-time LightGBM is reported as the measured cost of an interpretable, form-sized model. No input is added after seeing validation results. A loan-to-income input is listed as future work.
+- Alternatives:
+  - The compact model with `home_ownership`. Rejected: a gain of 0.004 AUC does not justify a known wealth and race proxy that pushes renters below the four-fifths guideline.
+  - Adding loan-to-income now. Rejected: it would be chosen after seeing validation, which weakens the claim that the inputs were fixed in advance.
+- Consequences: The demo form has 12 fields. The model card reports the renter approval ratio and the region ratios. `home_ownership` is still audited as a fairness proxy.

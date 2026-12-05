@@ -389,8 +389,9 @@ model_selection:
 # a row of the selection outputs (reports/metrics/m2). `python -m src.pipeline.finalize`
 # refuses to run while any of them is null; the test evaluation refuses to run if they
 # differ from the exported artifact's metadata.
+# Set 2026-12-04 (ADR-011): the window and calibration are the selection rules' choices.
 final_model:
-  version: null            # e.g. "pd-app-v1"
-  feature_set: null        # compact or compact_no_home
-  training_window_start: null
-  calibration: null        # none, intercept_shift or platt
+  version: pd-app-v1
+  feature_set: compact_no_home
+  training_window_start: "2012-07"
+  calibration: intercept_shift
