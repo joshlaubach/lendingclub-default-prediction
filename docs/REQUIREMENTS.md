@@ -29,7 +29,10 @@ Turn this research project into a production-style ML system that supports appli
 - The served logistic regression is exported to JSON (bin edges, WOE values, coefficients, intercept). The API does not unpickle files. A test checks that JSON-based predictions match scikit-learn's within 1e-9.
 - Reason codes are exact per-input contributions of the form `coefficient × (WOE − reference WOE)`, computed at serving time. Their wording does not imply causation.
 - Risk tier cut points are kept only with a documented rationale. Tiers are labeled as educational.
-- All selection uses the 2015 validation split. The January to June 2016 test split is scored once per final candidate at the end of M2. Earlier reuse of the test split by notebooks 9, 10 and 12 is documented.
+- All selection uses the 2015 validation split.
+- Two test blocks are scored once each, after the model is frozen at the end of M2 (ADR-007):
+  - January to June 2016 (primary), with its earlier reuse documented.
+  - July to December 2016 (secondary), labeled with a 0-month buffer.
 - Test coverage of at least 80% on pipeline, feature, serving and API code. Plotting code is exempt.
 
 ## 4. Exclusions
@@ -53,3 +56,4 @@ Turn this research project into a production-style ML system that supports appli
 | Date | Change | Approved by |
 |---|---|---|
 | 2026-12-04 | Initial requirements | Owner |
+| 2026-12-04 | M1 gate: two out-of-time test blocks (ADR-007); accepted-only population documented and compared, no reject inference (ADR-008) | Owner |

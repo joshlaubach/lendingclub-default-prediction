@@ -5,7 +5,7 @@ Status values: planned, in progress, awaiting approval, done. Each milestone end
 | ID | Milestone | Status | Gate |
 |---|---|---|---|
 | M0 | Housekeeping and governance docs | done (PR #1) | none |
-| M1 | Full repository audit | awaiting approval | Owner reviews `docs/AUDIT.md` |
+| M1 | Full repository audit | done (PR #2) | Owner reviews `docs/AUDIT.md` |
 | M2 | ML remediation and model selection | planned | Owner chooses the deployed model, including `home_ownership` |
 | M3 | FastAPI service | planned | none |
 | M4 | Container, CI and deployment | planned | Owner approves the public deployment |

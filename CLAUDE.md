@@ -23,9 +23,9 @@ Current state (until M2 is merged): the existing logistic regression (`models/lr
 
 ## 3. Data and holdout rules
 
-- Splits are by issue date: train 2007 to 2014, validation 2015, test January to June 2016. Later loans are unresolved and never labeled as successes.
+- Splits are by issue date: train 2007 to 2014, validation 2015, primary test January to June 2016. Later loans are unresolved and never labeled as successes. The exception is the secondary test block, July to December 2016, which is labeled with a 0-month buffer (ADR-007).
 - Every model selection, tuning and calibration choice uses the validation split.
-- The test split is scored once per final candidate, at the end of M2. Any further test-set use must be recorded in `docs/DECISIONS.md` with its reason.
+- Both test blocks are scored once, by a single evaluation script, after the deployed model is frozen at the end of M2. Any further test-set use must be recorded in `docs/DECISIONS.md` with its reason.
 - Raw data (`data/raw/`) and model artifacts (`models/`) are never committed.
 
 ## 4. Code conventions

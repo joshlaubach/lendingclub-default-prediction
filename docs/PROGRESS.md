@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Milestone: M1 (audit), on branch `chore/audit`, awaiting the owner's review of `docs/AUDIT.md` and two decisions (test design, reject-inference scope).
+- Milestone: M1 done (audit accepted 2026-12-04, PR #2). Decisions recorded as ADR-007 (two test blocks) and ADR-008 (accepted-only population documented and compared).
 - Next: M2, ML remediation and model selection.
 
 ## Log
