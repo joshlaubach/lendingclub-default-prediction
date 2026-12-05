@@ -273,9 +273,7 @@ application_model:
     - sec_app_revol_util
     - total_bal_il
     - total_cu_tl
-    - verification_status_joint
     - application_type
-    - disbursement_method
 
   excluded_policy:
     - {column: addr_state, reason: "Fairness proxy, excluded on the same grounds as zip_code (ADR-009)."}
@@ -321,3 +319,64 @@ application_model:
 
   # Candidate training-window starts, chosen later on validation.
   training_window_starts: ["2007-06", "2012-07"]
+
+# Model selection on the 2015 validation split (M2). Every rule here was written and
+# committed before the first selection run, so none was chosen after seeing its result.
+# The test blocks are not read by the selection stage.
+model_selection:
+  seed: 42
+  n_bootstrap: 200
+  confidence: 0.95
+
+  # Logistic regression: L2, lbfgs (unpenalized intercept). C is the one with the best
+  # validation AUC. The one-SE rule is not used: the audit found that stronger
+  # regularization worsens the calibration slope (FIT-01).
+  c_grid: [1.0e-5, 1.0e-4, 1.0e-3, 1.0e-2, 0.1, 1, 10]
+  c_selection: max_auc
+
+  # The compact sets keep every input they list (no IV screen), because the inputs were
+  # chosen in advance (ADR-009). The full set uses woe.iv_drop_threshold. WOE bin
+  # settings are the woe section's, unchanged from Notebook 05.
+  compact_iv_threshold: null
+
+  # Training window. The compact LR is fitted on each window and the two validation
+  # AUCs are compared with a paired bootstrap. The window with the higher AUC is taken
+  # if the interval of the difference excludes zero. Otherwise the later window is
+  # taken, because bureau fields are populated throughout it and it is closer in time
+  # to the validation and test years. All candidates then use the chosen window.
+  window_rule_feature_set: compact
+
+  # Calibration. Each calibrator is fitted on the first half of 2015 and compared on
+  # the second half by log loss. A method replaces the simpler one before it (order:
+  # none, intercept_shift, platt) only if it lowers log loss by more than the tolerance.
+  # The deployed calibrator is then refitted on all of 2015.
+  calibration_methods: [none, intercept_shift, platt]
+  calibration_tolerance: 1.0e-4
+  validation_fit_months: ["2015-01", "2015-06"]
+  validation_eval_months: ["2015-07", "2015-12"]
+
+  # Application-time LightGBM comparison, a reduced grid of train_gbm's settings.
+  gbm_grid:
+    learning_rate: [0.05, 0.1]
+    max_depth: [3, 5]
+    min_child_samples: [200, 1000]
+
+  # Benchmarks, each WOE plus L2 LR on the named columns (src/models/benchmarks.py).
+  benchmarks:
+    grade_only: [grade]
+    sub_grade_int_rate: [sub_grade, int_rate]
+    fico_only: [fico_score]
+  # Pricing-aware LR: the full application-time set plus these underwriting outputs.
+  pricing_aware_extra_columns: [grade, sub_grade, int_rate, installment, verification_status]
+
+  # Incremental value (ADR-001). The base model is sub_grade as one-hot indicators, the
+  # most flexible use of LendingClub's grade. The new term is our model's logit.
+  # In-sample: likelihood-ratio test on all of 2015. Out-of-sample: both combiners are
+  # fitted on the first half of 2015 and scored on the second half, with a paired
+  # bootstrap of the AUC difference.
+  incremental_base_column: sub_grade
+
+  # Fairness comparison for the home_ownership decision: adverse impact ratio and
+  # subgroup AUC at hypothetical approval rates. Groups are the home-ownership group and
+  # the census region from addr_state (src/fairness/disparate_impact.py).
+  fairness_approval_rates: [0.7, 0.8, 0.9]

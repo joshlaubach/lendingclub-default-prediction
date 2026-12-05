@@ -116,3 +116,12 @@ def test_every_model_feature_has_a_proper_label():
     missing = raw - set(FEATURE_LABELS)
     assert raw == {n.removesuffix("_woe") for n in names}
     assert not missing, f"no label for: {sorted(missing)}"
+
+
+def test_every_compact_feature_has_a_proper_label():
+    from src.data.load_data import load_config
+    from src.explainability.shap_reason_codes import FEATURE_LABELS
+
+    sets = load_config()["application_model"]["feature_sets"]
+    compact = set(sets["compact"]) | set(sets["compact_no_home"])
+    assert compact - set(FEATURE_LABELS) == set()
