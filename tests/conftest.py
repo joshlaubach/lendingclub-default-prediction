@@ -40,7 +40,8 @@ class PipelineEnv:
 def build_env(root: Path, mp: pytest.MonkeyPatch, final: dict | None) -> PipelineEnv:
     """A temporary config, raw-data stand-in and patched loaders under `root`.
 
-    `final` is the final_model section (None leaves the shipped nulls in place).
+    `final` is the final_model section. None writes an unset section (every value null),
+    independent of what the shipped config holds.
     """
     import pandas as pd
 
@@ -51,7 +52,9 @@ def build_env(root: Path, mp: pytest.MonkeyPatch, final: dict | None) -> Pipelin
     config["paths"]["raw_data"] = str(raw_file)
     config["evaluation"]["n_bootstrap"] = 20
     config["model_selection"]["gbm_grid"] = {"learning_rate": [0.1], "max_depth": [3], "min_child_samples": [50]}
-    if final is not None:
+    if final is None:
+        config["final_model"] = {key: None for key in DEFAULT_FINAL}
+    else:
         config["final_model"] = {**DEFAULT_FINAL, **final}
     config_path = root / "config.yaml"
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
