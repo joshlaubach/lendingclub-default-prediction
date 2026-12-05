@@ -88,3 +88,21 @@ Each record states the decision, the context, the alternatives considered and th
   - A parcelling-style reject-inference sensitivity, rejected as too costly for its value given the columns available.
   - A limitation statement only, rejected as too weak an answer to a likely interview question.
 - Consequences: Predictions for applicants unlike past approvals are extrapolation, and the demo says so.
+
+## ADR-009: Application-time feature sets
+
+- Status: proposed (2026-12-04). The orchestrator decided this within the approved M2 scope. The owner reviews it at the M2 gate.
+- Context: ADR-001 and ADR-002 call for a full application-time model and a compact public model. The audit identified which columns are underwriting outputs (OBJ-01, OBJ-02), which are empty or constant in the training years (OBJ-06), and which encode information badly (OBJ-05, FIT-02).
+- Decision:
+  - **Excluded as underwriting outputs:** `grade`, `sub_grade`, `int_rate`, `installment`, `funded_amnt`, `funded_amnt_inv`, `verification_status`, `verification_status_joint`, `initial_list_status`, `disbursement_method`.
+  - **Excluded as untrainable:** fields 100% missing in 2007 to 2014 (the joint-applicant, `sec_app_*` and newer bureau fields such as `open_acc_6m`) and fields with one value (`application_type`, `disbursement_method`). The demo accepts individual applications only.
+  - **Excluded by policy:** `addr_state`, a fairness proxy, on the same grounds as `zip_code`. `emp_title` and `desc` are free text.
+  - **Derived:**
+    - `fico_score` is the midpoint of `fico_range_low` and `fico_range_high`, which replaces both.
+    - `credit_history_months` is months from `earliest_cr_line` to the issue month.
+  - **Compact set,** chosen in advance for being understandable, not searched on data: `fico_score`, `annual_inc`, `dti`, `loan_amnt`, `term`, `purpose`, `emp_length`, `revol_util`, `inq_last_6mths`, `credit_history_months`, `delinq_2yrs`, `acc_open_past_24mths`, and `home_ownership` in one of the two variants. That is 12 inputs, or 13 with home ownership.
+  - **Full set:** every remaining application-time column, after the IV screen refit on the training window.
+- Alternatives:
+  - Choosing compact inputs by forward selection on validation AUC. This was rejected because the inputs would be harder to explain and the choice would add selection optimism.
+  - Keeping `addr_state`. This was rejected because state is a known redlining proxy and its IV is 0.0027.
+- Consequences: The public form has about 12 fields. All exclusions live in `config/config.yaml`, and a test checks them.
