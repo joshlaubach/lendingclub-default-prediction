@@ -46,6 +46,8 @@ def get_feature_columns(df: pd.DataFrame) -> list[str]:
 def _bootstrap_auc_se(y_val: np.ndarray, val_scores: list[np.ndarray], best_pos: int,
                       n_bootstrap: int, seed: int) -> float:
     """Standard deviation of the best model's validation AUC over paired resamples."""
+    if len(np.unique(y_val)) < 2:
+        raise ValueError("the validation target needs both classes for a bootstrap AUC")
     rng = np.random.default_rng(seed)
     n = len(y_val)
     aucs = []
@@ -61,6 +63,28 @@ def _pick_one_se(rows: list[dict], se: float, best_pos: int) -> int:
     threshold = rows[best_pos]["val_auc"] - se
     eligible = [i for i, r in enumerate(rows) if r["val_auc"] >= threshold]
     return min(eligible, key=lambda i: rows[i]["C"])
+
+
+def _fit_grid(c_values: list[float], X_train: pd.DataFrame, y_train: pd.Series, X_val: pd.DataFrame,
+              y_val: np.ndarray, max_iter: int, seed: int) -> tuple[list[dict], list, list[np.ndarray]]:
+    """One L2 logistic regression per C: the grid rows, the fitted models and validation scores."""
+    rows, models, val_scores = [], [], []
+    for c in c_values:
+        model = LogisticRegression(C=c, solver="lbfgs", max_iter=max_iter, random_state=seed)
+        model.fit(X_train, y_train)
+        val_prob = model.predict_proba(X_val)[:, 1]
+        val_scores.append(val_prob)
+        cal = calibration_slope_intercept(y_val, model.decision_function(X_val))
+        rows.append({
+            "l1_ratio": 0.0, "C": c,
+            "train_auc": roc_auc_score(y_train, model.predict_proba(X_train)[:, 1]),
+            "val_auc": roc_auc_score(y_val, val_prob),
+            "nonzero": int((model.coef_[0] != 0).sum()),
+            "val_calibration_in_the_large": float(val_prob.mean() - y_val.mean()),
+            "val_calibration_slope": cal["slope"],
+        })
+        models.append(model)
+    return rows, models, val_scores
 
 
 def tune_logistic(
@@ -87,22 +111,7 @@ def tune_logistic(
     X_train, y_train = train_df[feature_cols], train_df["target"]
     X_val, y_val = val_df[feature_cols], val_df["target"].to_numpy()
 
-    rows, models, val_scores = [], [], []
-    for c in c_values:
-        model = LogisticRegression(C=c, solver="lbfgs", max_iter=max_iter, random_state=seed)
-        model.fit(X_train, y_train)
-        val_prob = model.predict_proba(X_val)[:, 1]
-        val_scores.append(val_prob)
-        cal = calibration_slope_intercept(y_val, model.decision_function(X_val))
-        rows.append({
-            "l1_ratio": 0.0, "C": c,
-            "train_auc": roc_auc_score(y_train, model.predict_proba(X_train)[:, 1]),
-            "val_auc": roc_auc_score(y_val, val_prob),
-            "nonzero": int((model.coef_[0] != 0).sum()),
-            "val_calibration_in_the_large": float(val_prob.mean() - y_val.mean()),
-            "val_calibration_slope": cal["slope"],
-        })
-        models.append(model)
+    rows, models, val_scores = _fit_grid(c_values, X_train, y_train, X_val, y_val, max_iter, seed)
 
     # argmax returns the first maximum, and c_values is ascending, so ties go to smaller C.
     best_pos = int(np.argmax([r["val_auc"] for r in rows]))

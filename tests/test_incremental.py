@@ -82,3 +82,11 @@ def test_out_of_sample_combination_does_not_use_the_eval_labels():
     a = out_of_sample_combination(fit, ev, ["x1", "x2"], "new")
     b = out_of_sample_combination(fit, flipped, ["x1", "x2"], "new")
     np.testing.assert_array_equal(a["combined_pred"], b["combined_pred"])
+
+
+def test_paired_auc_difference_rejects_a_single_class_target():
+    y = np.zeros(50)
+    scores = np.linspace(0, 1, 50)
+
+    with pytest.raises(ValueError, match="both classes"):
+        paired_auc_difference(y, scores, scores[::-1], n_bootstrap=5)

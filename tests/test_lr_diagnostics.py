@@ -118,3 +118,12 @@ def test_model_pickle_round_trip_through_the_shared_helper(tmp_path):
     save_model(result, tmp_path / "m.pkl")
     loaded = load_model(tmp_path / "m.pkl")
     assert loaded["hyperparams"] == result["hyperparams"]
+
+
+def test_bootstrap_auc_se_rejects_a_single_class_validation_target():
+    from src.models.train_logistic import _bootstrap_auc_se
+
+    y = np.zeros(40, dtype=int)
+
+    with pytest.raises(ValueError, match="both classes"):
+        _bootstrap_auc_se(y, [np.linspace(0, 1, 40)], 0, 5, 0)
