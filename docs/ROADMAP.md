@@ -4,8 +4,8 @@ Status values: planned, in progress, awaiting approval, done. Each milestone end
 
 | ID | Milestone | Status | Gate |
 |---|---|---|---|
-| M0 | Housekeeping and governance docs | in progress | none |
-| M1 | Full repository audit | planned | Owner reviews `docs/AUDIT.md` |
+| M0 | Housekeeping and governance docs | done (PR #1) | none |
+| M1 | Full repository audit | awaiting approval | Owner reviews `docs/AUDIT.md` |
 | M2 | ML remediation and model selection | planned | Owner chooses the deployed model, including `home_ownership` |
 | M3 | FastAPI service | planned | none |
 | M4 | Container, CI and deployment | planned | Owner approves the public deployment |
@@ -28,7 +28,7 @@ Acceptance: the five files exist, match the approved plan, and contain no placeh
   - a consistency check of numbers across the README and reports
   - an availability-timing table for every candidate column (application, underwriting output, or post-origination)
 - Run an independent methodology review: label, censoring, splits, WOE, calibration, causal analysis.
-- Reproduce the label counts and explain the 2,749 labeled loans missing from the splits.
+- Reproduce the label counts and explain the 2,749 loans that are old enough to label but appear in no split.
 
 Acceptance: `docs/AUDIT.md` gives every finding an ID, severity, file and line, evidence, consequence, remediation, complexity and acceptance criteria, and marks it as verified or suspected. The remediation list is prioritized. Test and scan results are the actual command output.
 

@@ -17,7 +17,9 @@ Read `docs/PROGRESS.md` first in a new session. Update it at the end of every mi
 
 ## 2. Prediction objective
 
-The deployed model estimates the probability that a loan charges off within 24 months of issue, using only information available at the pre-underwriting application stage. LendingClub's own outputs (`grade`, `sub_grade`, `int_rate`, `installment`, and any other underwriting result) are not inputs to the deployed model. They appear only in a separate pricing-aware benchmark. See ADR-001 in `docs/DECISIONS.md`.
+Target state (from M2 onward): the deployed model estimates the probability that a loan charges off within 24 months of issue (or never makes a payment), using only information available at the pre-underwriting application stage. LendingClub's own outputs (`grade`, `sub_grade`, `int_rate`, `installment`, `verification_status`, and any other underwriting result) are not inputs to the deployed model. They appear only in a separate pricing-aware benchmark. See ADR-001 in `docs/DECISIONS.md`.
+
+Current state (until M2 is merged): the existing logistic regression (`models/lr_model_v1.pkl`, 27 WOE inputs) still uses `grade`, `sub_grade`, `int_rate` and `verification_status`. Treat it as the origination-time benchmark.
 
 ## 3. Data and holdout rules
 
