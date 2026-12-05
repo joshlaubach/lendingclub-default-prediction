@@ -307,3 +307,28 @@ def test_tune_gbm_and_train_gbm_accept_an_explicit_settings_list(raw):
     assert len(best["grid"]) == 1
     result = gbm_module.train_gbm(pops.train, pops.val, pops.dtype_map, cols, settings)
     assert result["hyperparams"]["max_depth"] == 2 and len(result["grid"]) == 1
+
+
+def test_select_and_finalize_fit_benchmarks_with_the_same_woe_settings(monkeypatch):
+    """Both paths go through one helper, so the settings handed to fit_benchmark are identical."""
+    from src.pipeline import candidates, frozen_models, select
+
+    seen = []
+
+    def spy(train, val, columns, woe_settings, **kwargs):
+        seen.append((tuple(columns), dict(woe_settings), kwargs["c"], kwargs["seed"]))
+        return {"val_pred": np.array([0.1, 0.2]), "feature_columns": [], "woe_map": {}, "model": None,
+                "reference_woe": {}}
+
+    monkeypatch.setattr(candidates, "fit_benchmark", spy)
+    config = {"woe": {"n_initial_bins": 10, "min_bin_population_pct": 0.05, "iv_drop_threshold": 0.02, "extra": 1},
+              "model_selection": {"seed": 7, "benchmarks": {"b": ["grade"]}}}
+    pops = type("P", (), {"val": None, "dtype_map": {}})()
+
+    select.fit_benchmarks(None, pops, config)
+    first = list(seen)
+    seen.clear()
+    candidates.fit_benchmark_models(None, None, {}, config)
+
+    assert first == seen == [(("grade",), {"n_initial_bins": 10, "min_bin_population_pct": 0.05}, 1.0, 7)]
+    assert frozen_models.fit_benchmark_models is candidates.fit_benchmark_models

@@ -13,6 +13,7 @@ import pandas as pd
 
 from src.features.application_features import allowed_columns, assert_no_excluded, feature_set
 from src.features.woe_binning import fit_woe, transform
+from src.models.benchmarks import DEFAULT_C, fit_benchmark
 from src.models.train_logistic import tune_logistic
 
 PRICING_AWARE = "pricing_aware"
@@ -97,3 +98,20 @@ def score_logit(fitted: dict, df: pd.DataFrame) -> np.ndarray:
     """Raw model logit for any frame, using the fitted WOE map."""
     x = transform(df, fitted["woe_map"])
     return fitted["model"].decision_function(x[fitted["feature_columns"]])
+
+
+WOE_BENCHMARK_KEYS = ("n_initial_bins", "min_bin_population_pct")
+
+
+def fit_benchmark_models(train: pd.DataFrame, val: pd.DataFrame, dtype_map: dict, config: dict) -> dict[str, dict]:
+    """Every `model_selection.benchmarks` entry, fitted with one shared set of WOE settings.
+
+    C is the module default (1.0), not tuned. `fit_benchmark` overrides the IV threshold, so
+    only the binning settings in `WOE_BENCHMARK_KEYS` are passed.
+    """
+    sel = config["model_selection"]
+    woe_settings = {k: config["woe"][k] for k in WOE_BENCHMARK_KEYS}
+    return {
+        name: fit_benchmark(train, val, list(columns), woe_settings, c=DEFAULT_C, seed=sel["seed"], dtype_map=dtype_map)
+        for name, columns in sel["benchmarks"].items()
+    }

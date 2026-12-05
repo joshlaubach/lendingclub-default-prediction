@@ -28,12 +28,14 @@ from src.data.load_data import PROJECT_ROOT, load_accepted_loans, load_config
 from src.data.reject_compare import compare_populations, summarize_accepted, summarize_rejected
 from src.features.application_features import assert_no_excluded, derive_application_features
 from src.features.woe_binning import load_woe_map, transform
-from src.models.benchmarks import DEFAULT_C, fit_benchmark
+from src.models.benchmarks import DEFAULT_C
 from src.models.incremental import paired_auc_difference
 from src.models.metrics import score_metrics
 from src.models.train_gbm import prepare_features, train_gbm
 from src.models.train_logistic import load_model
-from src.pipeline.candidates import PRICING_AWARE, candidate_columns, fit_woe_lr, iv_threshold_for, score_logit
+from src.pipeline.candidates import (
+    PRICING_AWARE, candidate_columns, fit_benchmark_models, fit_woe_lr, iv_threshold_for, score_logit,
+)
 from src.pipeline.prepare import Populations, file_sha256, prepare_populations
 from src.pipeline.select_reports import (
     calibration_choice,
@@ -177,11 +179,7 @@ def fit_lr_candidates(train: pd.DataFrame, pops: Populations, config: dict, reus
 
 def fit_benchmarks(train: pd.DataFrame, pops: Populations, config: dict) -> dict[str, dict]:
     """Benchmarks from `model_selection.benchmarks`. C is the module default (1.0), not tuned."""
-    seed = config["model_selection"]["seed"]
-    return {
-        name: fit_benchmark(train, pops.val, list(cols), config["woe"], c=DEFAULT_C, seed=seed, dtype_map=pops.dtype_map)
-        for name, cols in config["model_selection"]["benchmarks"].items()
-    }
+    return fit_benchmark_models(train, pops.val, pops.dtype_map, config)
 
 
 def gbm_settings_list(config: dict) -> list[dict]:

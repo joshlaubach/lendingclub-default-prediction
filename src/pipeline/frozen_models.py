@@ -22,11 +22,12 @@ from scipy.special import expit
 from sklearn.metrics import roc_auc_score
 
 from src.features.woe_binning import transform
-from src.models.benchmarks import fit_benchmark
 from src.models.calibration import METHODS, apply_calibration, fit_intercept_shift, fit_platt
 from src.models.metrics import pd_to_logit
 from src.models.train_gbm import fit_gbm, prepare_features, select_columns
-from src.pipeline.candidates import PRICING_AWARE, candidate_columns, fit_woe_lr, iv_threshold_for
+from src.pipeline.candidates import (
+    PRICING_AWARE, candidate_columns, fit_benchmark_models, fit_woe_lr, iv_threshold_for,
+)
 
 DEPLOYED = "deployed"
 GBM_NAME = "lightgbm_full"
@@ -110,11 +111,8 @@ def _fit_lr_candidate(name: str, train, val, dtype_map, config, method) -> tuple
 
 
 def _fit_benchmarks(train, val, dtype_map, config, method) -> dict[str, tuple[dict, np.ndarray]]:
-    sel = config["model_selection"]
-    woe_settings = {k: config["woe"][k] for k in ("n_initial_bins", "min_bin_population_pct")}
     out = {}
-    for name, columns in sel["benchmarks"].items():
-        fitted = fit_benchmark(train, val, list(columns), woe_settings, seed=sel["seed"], dtype_map=dtype_map)
+    for name, fitted in fit_benchmark_models(train, val, dtype_map, config).items():
         logit = pd_to_logit(fitted["val_pred"])
         calibration = fit_calibration(method, val["target"], logit)
         out[name] = (lr_entry(fitted, calibration), apply_calibration(logit, calibration))
