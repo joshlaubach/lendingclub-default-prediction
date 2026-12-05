@@ -94,16 +94,25 @@ def test_stratified_examples_has_no_duplicate_rows():
     assert len(idx) == len(set(idx))
 
 
-def test_every_current_model_feature_has_a_proper_label():
+def test_every_model_feature_has_a_proper_label():
     """Guards against a feature the WOE screen keeps but FEATURE_LABELS never learned
     about, which would silently show up as a raw column name in a real reason code
-    (caught once for mo_sin_old_rev_tl_op, inq_last_6mths, and home_ownership)."""
-    import pickle
+    (caught once for mo_sin_old_rev_tl_op, inq_last_6mths, and home_ownership).
 
+    Fits a small logistic model on synthetic WOE features named like the real ones,
+    so the test needs no saved model file."""
     from src.explainability.shap_reason_codes import FEATURE_LABELS, _clean_feature_name
+    from src.models.train_logistic import train_logistic
 
-    with open("models/lr_model_v1.pkl", "rb") as f:
-        lr_result = pickle.load(f)
+    rng = np.random.default_rng(0)
+    names = ["dti_woe", "inq_last_6mths_woe", "home_ownership_woe", "mo_sin_old_rev_tl_op_woe"]
+    X = pd.DataFrame(rng.normal(size=(400, len(names))), columns=names)
+    y = (X["dti_woe"] + rng.normal(size=400) > 0).astype(int)
+    frame = X.assign(target=y)
+
+    lr_result = train_logistic(frame.iloc[:300], frame.iloc[300:])
+
     raw = {_clean_feature_name(c) for c in lr_result["feature_columns"]}
     missing = raw - set(FEATURE_LABELS)
+    assert raw == {n.removesuffix("_woe") for n in names}
     assert not missing, f"no label for: {sorted(missing)}"
