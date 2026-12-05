@@ -28,8 +28,6 @@ Doc fixes made during M1:
 - `CLAUDE.md` now separates the current model from the target state.
 - `docs/ROADMAP.md` now describes the 2,749 legacy loans correctly. They are old enough to label but unlabeled.
 
-## Log
-
 ### 2026-12-04: Discovery and M0
 
 Discovery:
