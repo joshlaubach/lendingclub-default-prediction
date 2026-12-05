@@ -116,3 +116,61 @@ def test_bootstrap_interval_contains_the_point_ratio_with_a_floor():
     s = summarize_group_bootstrap(point, draws, 0.95).set_index("group")
     assert s.loc["B", "adverse_impact_ratio_ci_low"] < 0.75 < s.loc["B", "adverse_impact_ratio_ci_high"]
     assert s.loc["B", "adverse_impact_ratio_ci_low"] > 0.65
+
+
+def _all_small():
+    approved = np.r_[np.repeat([True, False], [8, 2]), np.repeat([True, False], [5, 5])]
+    return approved, np.zeros(20, dtype=int), np.r_[["A"] * 10, ["B"] * 10]
+
+
+def test_no_eligible_reference_gives_nan_ratios_and_no_flags(caplog):
+    approved, target, group = _all_small()
+
+    with caplog.at_level("WARNING"):
+        s = group_summary(approved, target, group, min_reference_n=100).set_index("group")
+
+    assert s["adverse_impact_ratio"].isna().all()
+    assert not s["flagged"].any()
+    assert s["no_eligible_reference"].all()
+    assert "undefined" in caplog.text
+
+
+def test_no_eligible_reference_is_false_when_a_group_qualifies():
+    approved, target, group = _with_tiny_group()
+    for floor in (0, 100):
+        s = group_summary(approved, target, group, min_reference_n=floor)
+        assert not s["no_eligible_reference"].any()
+    assert group_summary(approved, target, group)["adverse_impact_ratio"].notna().all()
+
+
+def test_bootstrap_with_nan_ratios_does_not_crash_and_ci_is_nan():
+    approved, target, group = _all_small()
+    point = group_summary(approved, target, group, min_reference_n=100)
+    draws = bootstrap_group_summary(approved, target, group, 20, 0, min_reference_n=100)
+
+    s = summarize_group_bootstrap(point, draws, 0.95).set_index("group")
+
+    assert s["adverse_impact_ratio_ci_low"].isna().all() and s["adverse_impact_ratio_ci_high"].isna().all()
+    assert s["approval_rate_ci_low"].notna().all()
+
+
+def test_ci_uses_only_the_non_nan_draws_and_is_nan_when_the_point_is_nan():
+    point = pd.DataFrame({"group": ["A", "B"], "approval_rate": [0.5, 0.5], "observed_default_rate": [0.1, 0.1],
+                          "adverse_impact_ratio": [1.0, np.nan]})
+    draws = pd.DataFrame({"group": ["A"] * 4 + ["B"] * 4, "approval_rate": [0.5] * 8,
+                          "observed_default_rate": [0.1] * 8,
+                          "adverse_impact_ratio": [0.8, np.nan, 1.0, np.nan, 0.9, 0.9, 0.9, 0.9]})
+
+    s = summarize_group_bootstrap(point, draws, 0.5).set_index("group")
+
+    assert 0.8 <= s.loc["A", "adverse_impact_ratio_ci_low"] <= s.loc["A", "adverse_impact_ratio_ci_high"] <= 1.0
+    assert np.isnan(s.loc["B", "adverse_impact_ratio_ci_low"]) and np.isnan(s.loc["B", "adverse_impact_ratio_ci_high"])
+
+
+def test_rate_sweep_survives_an_all_small_sample():
+    approved, target, group = _all_small()
+    scores = np.linspace(0, 1, 20)
+
+    out = rate_sweep(scores, target, group, [0.5], 10, 0, 0.95, min_reference_n=100)
+
+    assert out["no_eligible_reference"].all() and out["adverse_impact_ratio"].isna().all()

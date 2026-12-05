@@ -37,13 +37,18 @@ def bootstrap_group_summary(
 
 
 def summarize_group_bootstrap(point: pd.DataFrame, draws: pd.DataFrame, confidence: float) -> pd.DataFrame:
-    """Point `group_summary` with a percentile interval on each metric in `METRICS`."""
+    """Point `group_summary` with a percentile interval on each metric in `METRICS`.
+
+    Percentiles are taken over the non-NaN draws (a resample can have no eligible reference
+    group). Where the point estimate is NaN, its interval is NaN.
+    """
     alpha = (1 - confidence) / 2
     out = point.set_index("group").copy()
     for metric in METRICS:
         g = draws.groupby("group")[metric]
-        out[f"{metric}_ci_low"] = g.quantile(alpha)
-        out[f"{metric}_ci_high"] = g.quantile(1 - alpha)
+        undefined = out[metric].isna()
+        out[f"{metric}_ci_low"] = g.quantile(alpha).where(~undefined)
+        out[f"{metric}_ci_high"] = g.quantile(1 - alpha).where(~undefined)
     return out.reset_index()
 
 
