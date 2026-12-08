@@ -1,7 +1,18 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.monitoring.psi import compute_psi, psi_bins, psi_report
+
+
+def test_psi_rejects_a_constant_reference():
+    with pytest.raises(ValueError, match="two distinct values"):
+        compute_psi(pd.Series(np.ones(100)), pd.Series([1.0] * 50 + [0.0] * 50))
+
+
+def test_psi_rejects_empty_scores():
+    with pytest.raises(ValueError, match="at least one"):
+        compute_psi(pd.Series([0.1, 0.2, 0.3]), pd.Series([], dtype=float))
 
 
 def test_psi_is_zero_for_identical_distributions():

@@ -50,6 +50,11 @@ FEATURE_LABELS = {
     "home_ownership": "home ownership status",
     "inq_last_6mths": "number of credit inquiries in the last 6 months",
     "mo_sin_old_rev_tl_op": "age of the oldest revolving account",
+    "fico_score": "credit score",
+    "credit_history_months": "length of credit history",
+    "purpose": "stated loan purpose",
+    "emp_length": "length of employment",
+    "delinq_2yrs": "number of delinquencies in the last 2 years",
 }
 
 

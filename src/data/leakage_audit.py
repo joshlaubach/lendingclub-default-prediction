@@ -109,12 +109,85 @@ def add_performance_window_label(df: pd.DataFrame, config: dict) -> pd.DataFrame
     return out
 
 
+def drop_unparseable_rows(df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, int]:
+    """Drop rows whose issue date cannot be parsed, and return (kept rows, number dropped).
+
+    The raw accepted-loans CSV ends with blank footer rows (33 of them) that have no
+    issue date, so they can be neither labeled nor split by time.
+    """
+    date_col = config["performance_window"]["date_column"]
+    parsed = pd.to_datetime(df[date_col], format="%b-%Y", errors="coerce")
+    keep = parsed.notna()
+    return df[keep].copy(), int((~keep).sum())
+
+
+def population_counts(df: pd.DataFrame) -> dict[str, int]:
+    """Count rows by label status, for a frame that went through add_performance_window_label.
+
+    resolved: old enough to label. labeled: resolved and has a 0/1 target.
+    legacy_unlabeled: resolved but the status is in neither label list.
+    unresolved: not yet old enough. labeled + legacy_unlabeled + unresolved == raw.
+    """
+    resolved = df["resolved"].eq(True)
+    has_target = df["target"].notna()
+    counts = {
+        "raw": len(df),
+        "resolved": int(resolved.sum()),
+        "labeled": int((resolved & has_target).sum()),
+        "legacy_unlabeled": int((resolved & ~has_target).sum()),
+        "unresolved": int(df["resolved"].eq(False).sum()),
+    }
+    parts = counts["labeled"] + counts["legacy_unlabeled"] + counts["unresolved"]
+    if parts != counts["raw"]:
+        raise AssertionError(f"population counts do not add up: {parts} != {counts['raw']}")
+    return counts
+
+
+def split_populations(df: pd.DataFrame, config: dict) -> dict[str, pd.DataFrame]:
+    """Split into labeled, legacy (resolved but no valid label), and unresolved populations.
+
+    Unresolved rows get a missing target: a loan too young to label has no valid 0/1
+    outcome, so a computed value must not travel with it (LBL-04). Legacy rows are
+    kept apart so they do not enter the unresolved live book.
+    """
+    resolved = df["resolved"].eq(True)
+    has_target = df["target"].notna()
+    unresolved = df[~resolved].copy()
+    unresolved["target"] = pd.array([pd.NA] * len(unresolved), dtype="Int64")
+    return {
+        "labeled": df[resolved & has_target].copy(),
+        "legacy": df[resolved & ~has_target].copy(),
+        "unresolved": unresolved,
+    }
+
+
 def split_resolved_unresolved(df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Split into (resolved-and-labeled, unresolved-or-unlabeled) populations."""
-    has_label = df["target"].notna()
-    labeled = df[df["resolved"] & has_label].copy()
-    unresolved = df[~(df["resolved"] & has_label)].copy()
-    return labeled, unresolved
+    """Return (labeled, unresolved) from split_populations. Legacy rows are in neither."""
+    parts = split_populations(df, config)
+    return parts["labeled"], parts["unresolved"]
+
+
+def label_secondary_block(df: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Label the secondary out-of-time block and return its labeled rows (ADR-007).
+
+    Takes raw rows (before labeling), reuses add_performance_window_label with the
+    secondary maturity buffer, and keeps loans issued from `secondary_test.start` to
+    `secondary_test.end` inclusive that are resolved and have a target.
+    """
+    sec = config["secondary_test"]
+    window = {**config["performance_window"], "maturity_buffer_months": sec["maturity_buffer_months"]}
+    labeled = add_performance_window_label(df, {**config, "performance_window": window})
+    start = pd.Timestamp(sec["start"] + "-01")
+    end = pd.Timestamp(sec["end"] + "-01")
+    issued = labeled["issue_d_parsed"]
+    in_block = (issued >= start) & (issued <= end)
+    return labeled[in_block & labeled["resolved"] & labeled["target"].notna()].copy()
+
+
+def restrict_training_window(train: pd.DataFrame, start: str) -> pd.DataFrame:
+    """Keep training rows issued in month `start` ("YYYY-MM") or later."""
+    cutoff = pd.Timestamp(start + "-01")
+    return train[train["issue_d_parsed"] >= cutoff].copy()
 
 
 def time_split(labeled_df: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:

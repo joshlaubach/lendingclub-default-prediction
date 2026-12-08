@@ -1,0 +1,79 @@
+{
+  "started_utc": "2026-12-05T03:33:19.641115+00:00",
+  "finished_utc": "2026-12-05T03:45:53.818803+00:00",
+  "git_sha": "4f473773043912bb480d3a4b2d047559d0defe0a",
+  "git_dirty": true,
+  "config_sha256": "b82ee96130e31191b8ffe194ab4167cc48cf615363ba6f81aa5525b5fb00fb55",
+  "raw_data_sha256": "3eae03c28fd9d2e8a076ebeb73507e8d4d0f44d90500decdb0936e0933d1f36a",
+  "populations_from_cache": true,
+  "counts": {
+    "raw_rows": 2260701,
+    "unparseable_dropped": 33,
+    "raw": 2260668,
+    "resolved": 1119181,
+    "labeled": 1116432,
+    "legacy_unlabeled": 2749,
+    "unresolved": 1141487,
+    "train": 463596,
+    "validation": 421095
+  },
+  "chosen_window": "2012-07",
+  "chosen_window_reason": "interval includes zero, so the later window is taken (difference +0.00004, 95% interval [-0.00023, +0.00030])",
+  "lr_c": {
+    "compact": 0.1,
+    "compact_no_home": 0.1,
+    "full": 0.1,
+    "pricing_aware": 0.001
+  },
+  "calibration": {
+    "compact": {
+      "method": "intercept_shift",
+      "reason": "intercept_shift lowers log loss by 0.001298 against none (tolerance 0.0001)"
+    },
+    "compact_no_home": {
+      "method": "intercept_shift",
+      "reason": "intercept_shift lowers log loss by 0.001398 against none (tolerance 0.0001)"
+    },
+    "full": {
+      "method": "intercept_shift",
+      "reason": "intercept_shift lowers log loss by 0.001069 against none (tolerance 0.0001)"
+    }
+  },
+  "gbm_settings": {
+    "learning_rate": 0.05,
+    "max_depth": 3,
+    "min_child_samples": 1000,
+    "best_iteration": 1221
+  },
+  "notes": [
+    "LightGBM uses validation for early stopping and setting choice, so its validation AUC is slightly optimistic."
+  ],
+  "validation_auc": {
+    "compact": 0.6741212440251305,
+    "compact_no_home": 0.6700191253337475,
+    "full": 0.6760972159423215,
+    "pricing_aware": 0.7055048673460124,
+    "grade_only": 0.6801136057682811,
+    "sub_grade_int_rate": 0.686251141860797,
+    "fico_only": 0.5908219177283107,
+    "lightgbm_full": 0.7025517606666805,
+    "legacy_origination_lr": 0.7049233471140829
+  },
+  "output_files": [
+    "auc_differences.csv",
+    "calibration_choice.csv",
+    "calibration_deciles.csv",
+    "candidates_validation.csv",
+    "coefficients.csv",
+    "fairness.csv",
+    "gbm_grid.csv",
+    "incremental_value.csv",
+    "iv_full.csv",
+    "lr_grids.csv",
+    "population_counts.csv",
+    "psi_validation.csv",
+    "selection_run.json",
+    "subgroup_auc.csv",
+    "window_comparison.csv"
+  ]
+}

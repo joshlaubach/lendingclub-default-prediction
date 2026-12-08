@@ -11,7 +11,6 @@ setting, so the reported validation AUC is slightly optimistic.
 
 from __future__ import annotations
 
-import pickle
 from pathlib import Path
 
 import lightgbm as lgb
@@ -19,6 +18,7 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from src.features.woe_binning import get_candidate_columns
+from src.models.artifact_io import load_pickle, save_pickle
 
 LEARNING_RATE_GRID = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
 MAX_DEPTH_GRID = [1, 2, 3, 5, 7]
@@ -113,19 +113,30 @@ def _run(train_df, val_df, dtype_map, keep, settings_list) -> dict:
     return best
 
 
-def tune_gbm(
-    train_df: pd.DataFrame,
-    val_df: pd.DataFrame,
-    dtype_map: dict[str, str] | None = None,
-    keep: list[str] | None = None,
-) -> dict:
-    """Grid search over learning rate, tree depth, and minimum leaf size on validation AUC."""
-    settings_list = [
+def default_settings_grid() -> list[dict]:
+    """The full grid of settings: every learning rate, depth and minimum leaf size."""
+    return [
         {"learning_rate": lr, "max_depth": depth, "min_child_samples": leaf}
         for lr in LEARNING_RATE_GRID
         for depth in MAX_DEPTH_GRID
         for leaf in MIN_CHILD_SAMPLES_GRID
     ]
+
+
+def tune_gbm(
+    train_df: pd.DataFrame,
+    val_df: pd.DataFrame,
+    dtype_map: dict[str, str] | None = None,
+    keep: list[str] | None = None,
+    settings_list: list[dict] | None = None,
+) -> dict:
+    """Grid search over learning rate, tree depth, and minimum leaf size on validation AUC.
+
+    `settings_list` replaces the default full grid with an explicit list of settings
+    (dicts with learning_rate, max_depth and min_child_samples).
+    """
+    if settings_list is None:
+        settings_list = default_settings_grid()
     return _run(train_df, val_df, dtype_map, keep, settings_list)
 
 
@@ -148,8 +159,9 @@ def train_gbm(
     val_df: pd.DataFrame,
     dtype_map: dict[str, str] | None = None,
     keep: list[str] | None = None,
+    settings_list: list[dict] | None = None,
 ) -> dict:
-    return _package(tune_gbm(train_df, val_df, dtype_map, keep))
+    return _package(tune_gbm(train_df, val_df, dtype_map, keep, settings_list))
 
 
 def refit_gbm(
@@ -165,10 +177,8 @@ def refit_gbm(
 
 
 def save_model(result: dict, path: str | Path) -> None:
-    with open(path, "wb") as f:
-        pickle.dump(result, f)
+    save_pickle(result, path)
 
 
 def load_model(path: str | Path) -> dict:
-    with open(path, "rb") as f:
-        return pickle.load(f)
+    return load_pickle(path)

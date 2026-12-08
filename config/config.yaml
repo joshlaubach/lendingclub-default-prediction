@@ -6,7 +6,6 @@ paths:
   interim_data: data/interim/
   processed_data: data/processed/
   models_dir: models/
-  reports_dir: reports/
 
 target:
   raw_column: loan_status
@@ -31,7 +30,10 @@ performance_window:
   data_cutoff_date: "2018-12-31"
 
 # Time-based split, not random k-fold: default risk is macro-driven. Chosen so every
-# split has >= 24 months plus the maturity buffer of history by data_cutoff_date.
+# split has >= 24 months plus the maturity buffer of history by data_cutoff_date. With
+# the 6-month buffer, the primary test block covers January to June 2016 only, because
+# later 2016 loans are not yet mature. July to December 2016 is the secondary test
+# block, labeled with a 0-month buffer (see `secondary_test` below and ADR-007).
 split:
   train_years: [2007, 2014]
   validation_year: 2015
@@ -121,15 +123,17 @@ screen_decisions:
   - column: emp_title
     decision: keep
     reason: >
-      Entered on the application. Kept for now and turned into rule-based occupation
-      groups in Notebook 05; the raw string never reaches a model.
+      Entered on the application. The raw string is excluded from models as free text;
+      no code derives occupation groups from it.
 
 fairness:
-  # Proxies used for disparate-impact screening. addr_state is also a candidate model
-  # feature. See reports/fairness_report.md for the mitigation option.
-  protected_class_proxies:
-    - addr_state
-    - home_ownership
+  # Disparate-impact screening uses two proxies: home_ownership and the census region
+  # from addr_state (src/fairness/disparate_impact.py). addr_state is excluded from the
+  # application-time models by policy (ADR-009), so it is audited but is not a model input.
+  # Only groups with at least this many loans can be the reference (highest approval rate)
+  # for the adverse impact ratio. At 1,000 loans the standard error of an 80% approval rate
+  # is about 1.3 points. Smaller groups are still reported, marked small_group.
+  min_reference_group_n: 1000
 
 woe:
   n_initial_bins: 10
@@ -187,11 +191,6 @@ monitoring:
   psi_bins: 10
   psi_alert_threshold: 0.25
 
-llm_summarizer:
-  provider: anthropic
-  model: claude-sonnet-5
-  api_key_env_var: ANTHROPIC_API_KEY
-
 # Placebo tests of the causal DAG (Notebook 03). `band` is the largest partial
 # correlation still treated as "no direct link". It is a project judgment, set before
 # the tests were run, and Notebook 03 shows how the verdicts move at other widths.
@@ -212,3 +211,178 @@ dti_effect:
   n_bootstrap: 200
   confidence: 0.95
   seed: 42
+
+# Secondary out-of-time test block (ADR-007). Labeled with its own maturity buffer
+# because a 6-month buffer would push July to December 2016 past data_cutoff_date.
+secondary_test:
+  start: "2016-07"
+  end: "2016-12"
+  maturity_buffer_months: 0
+
+# Application-time model definition (ADR-009). The deployed model sees only what an
+# applicant supplies before underwriting. Every candidate column is either excluded
+# below, derived, or allowed.
+application_model:
+  excluded_underwriting_outputs:
+    - {column: grade, reason: "Assigned by LendingClub underwriting (OBJ-01)."}
+    - {column: sub_grade, reason: "Assigned by LendingClub underwriting (OBJ-01)."}
+    - {column: int_rate, reason: "Set by LendingClub underwriting; rebuildable from installment, funded_amnt and term (OBJ-01, OBJ-02)."}
+    - {column: installment, reason: "Computed from the approved amount, rate and term (OBJ-02)."}
+    - {column: funded_amnt, reason: "Amount LendingClub approved, not what the applicant asked for (OBJ-01)."}
+    - {column: funded_amnt_inv, reason: "Amount investors funded, an outcome of underwriting (OBJ-01)."}
+    - {column: verification_status, reason: "Result of LendingClub income verification (OBJ-01)."}
+    - {column: verification_status_joint, reason: "Result of LendingClub verification on a joint application (OBJ-01)."}
+    - {column: initial_list_status, reason: "Platform listing decision, not an applicant input (OBJ-01)."}
+    - {column: disbursement_method, reason: "Platform servicing choice, not an applicant input (OBJ-01)."}
+
+  # One shared reason: each column below is 100% missing or constant in the 2007 to 2014
+  # training years (OBJ-06), so no model can learn from it. The demo accepts individual
+  # applications only, which also removes the joint-applicant fields.
+  excluded_untrainable:
+    - all_util
+    - annual_inc_joint
+    - dti_joint
+    - il_util
+    - inq_fi
+    - inq_last_12m
+    - max_bal_bc
+    - mths_since_rcnt_il
+    - open_acc_6m
+    - open_act_il
+    - open_il_12m
+    - open_il_24m
+    - open_rv_12m
+    - open_rv_24m
+    - revol_bal_joint
+    - sec_app_chargeoff_within_12_mths
+    - sec_app_collections_12_mths_ex_med
+    - sec_app_earliest_cr_line
+    - sec_app_fico_range_high
+    - sec_app_fico_range_low
+    - sec_app_inq_last_6mths
+    - sec_app_mort_acc
+    - sec_app_mths_since_last_major_derog
+    - sec_app_num_rev_accts
+    - sec_app_open_acc
+    - sec_app_open_act_il
+    - sec_app_revol_util
+    - total_bal_il
+    - total_cu_tl
+    - application_type
+
+  excluded_policy:
+    - {column: addr_state, reason: "Fairness proxy, excluded on the same grounds as zip_code (ADR-009)."}
+    - {column: emp_title, reason: "Free text with very high cardinality."}
+    - {column: desc, reason: "Free text."}
+    - {column: fico_range_low, reason: "Replaced by the derived fico_score."}
+    - {column: fico_range_high, reason: "Replaced by the derived fico_score."}
+    - {column: earliest_cr_line, reason: "Replaced by the derived credit_history_months (OBJ-05)."}
+
+  derived_features:
+    fico_score: "Mean of fico_range_low and fico_range_high."
+    credit_history_months: "Whole months from earliest_cr_line to issue_d; missing when either date is missing or unparseable."
+
+  feature_sets:
+    compact:
+      - fico_score
+      - annual_inc
+      - dti
+      - loan_amnt
+      - term
+      - purpose
+      - emp_length
+      - revol_util
+      - inq_last_6mths
+      - credit_history_months
+      - delinq_2yrs
+      - acc_open_past_24mths
+      - home_ownership
+    compact_no_home:
+      - fico_score
+      - annual_inc
+      - dti
+      - loan_amnt
+      - term
+      - purpose
+      - emp_length
+      - revol_util
+      - inq_last_6mths
+      - credit_history_months
+      - delinq_2yrs
+      - acc_open_past_24mths
+    full: all_allowed
+
+  # Candidate training-window starts, chosen later on validation.
+  training_window_starts: ["2007-06", "2012-07"]
+
+# Model selection on the 2015 validation split (M2). Every rule here was written and
+# committed before the first selection run, so none was chosen after seeing its result.
+# The test blocks are not read by the selection stage.
+model_selection:
+  seed: 42
+  n_bootstrap: 200
+  confidence: 0.95
+
+  # Logistic regression: L2, lbfgs (unpenalized intercept). C is the one with the best
+  # validation AUC. The one-SE rule is not used: the audit found that stronger
+  # regularization worsens the calibration slope (FIT-01).
+  c_grid: [1.0e-5, 1.0e-4, 1.0e-3, 1.0e-2, 0.1, 1, 10]
+  c_selection: max_auc
+
+  # The compact sets keep every input they list (no IV screen), because the inputs were
+  # chosen in advance (ADR-009). The full set uses woe.iv_drop_threshold. WOE bin
+  # settings are the woe section's, unchanged from Notebook 05.
+  compact_iv_threshold: null
+
+  # Training window. The compact LR is fitted on each window and the two validation
+  # AUCs are compared with a paired bootstrap. The window with the higher AUC is taken
+  # if the interval of the difference excludes zero. Otherwise the later window is
+  # taken, because bureau fields are populated throughout it and it is closer in time
+  # to the validation and test years. All candidates then use the chosen window.
+  window_rule_feature_set: compact
+
+  # Calibration. Each calibrator is fitted on the first half of 2015 and compared on
+  # the second half by log loss. A method replaces the simpler one before it (order:
+  # none, intercept_shift, platt) only if it lowers log loss by more than the tolerance.
+  # The deployed calibrator is then refitted on all of 2015.
+  calibration_methods: [none, intercept_shift, platt]
+  calibration_tolerance: 1.0e-4
+  validation_fit_months: ["2015-01", "2015-06"]
+  validation_eval_months: ["2015-07", "2015-12"]
+
+  # Application-time LightGBM comparison, a reduced grid of train_gbm's settings.
+  gbm_grid:
+    learning_rate: [0.05, 0.1]
+    max_depth: [3, 5]
+    min_child_samples: [200, 1000]
+
+  # Benchmarks, each WOE plus L2 LR on the named columns (src/models/benchmarks.py).
+  benchmarks:
+    grade_only: [grade]
+    sub_grade_int_rate: [sub_grade, int_rate]
+    fico_only: [fico_score]
+  # Pricing-aware LR: the full application-time set plus these underwriting outputs.
+  pricing_aware_extra_columns: [grade, sub_grade, int_rate, installment, verification_status]
+
+  # Incremental value (ADR-001). The base model is sub_grade as one-hot indicators, the
+  # most flexible use of LendingClub's grade. The new term is our model's logit.
+  # In-sample: likelihood-ratio test on all of 2015. Out-of-sample: both combiners are
+  # fitted on the first half of 2015 and scored on the second half, with a paired
+  # bootstrap of the AUC difference.
+  incremental_base_column: sub_grade
+
+  # Fairness comparison for the home_ownership decision: adverse impact ratio and
+  # subgroup AUC at hypothetical approval rates. Groups are the home-ownership group and
+  # the census region from addr_state (src/fairness/disparate_impact.py).
+  fairness_approval_rates: [0.7, 0.8, 0.9]
+
+# The deployed model. The owner sets these four values at the M2 gate, and they must match
+# a row of the selection outputs (reports/metrics/m2). `python -m src.pipeline.finalize`
+# refuses to run while any of them is null; the test evaluation refuses to run if they
+# differ from the exported artifact's metadata.
+# Set 2026-12-04 (ADR-011): the window and calibration are the selection rules' choices.
+final_model:
+  version: pd-app-v1
+  feature_set: compact_no_home
+  training_window_start: "2012-07"
+  calibration: intercept_shift

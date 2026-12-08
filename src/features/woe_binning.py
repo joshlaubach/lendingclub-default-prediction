@@ -14,11 +14,12 @@ information (missingness in credit data is often itself predictive).
 
 from __future__ import annotations
 
-import pickle
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from src.models.artifact_io import load_pickle, save_pickle
 
 MISSING_BIN = "__MISSING__"
 OTHER_BIN = "__OTHER__"
@@ -256,10 +257,8 @@ def transform(df: pd.DataFrame, woe_map: dict) -> pd.DataFrame:
 
 
 def save_woe_map(woe_map: dict, path: str | Path) -> None:
-    with open(path, "wb") as f:
-        pickle.dump(woe_map, f)
+    save_pickle(woe_map, path)
 
 
 def load_woe_map(path: str | Path) -> dict:
-    with open(path, "rb") as f:
-        return pickle.load(f)
+    return load_pickle(path)

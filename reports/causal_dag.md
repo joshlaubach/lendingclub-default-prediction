@@ -20,7 +20,7 @@ This diagram records the project's assumptions about how borrower information ma
 
 ## How The Assumptions Were Checked
 
-Each missing link in the diagram says two factors should be unrelated once certain others are held fixed. There are 14 such statements. Each was tested on 442,612 training loans. A statement counts as supported when the leftover association is smaller than 0.05 on a scale from -1 to 1, allowing for sampling error.
+Each missing link in the diagram says two factors should be unrelated once certain others are held fixed. There are 14 such statements. Each was tested on 442,612 of the 463,596 training loans, those with every DAG variable. A statement counts as supported when the leftover association is smaller than 0.05 on a scale from -1 to 1, allowing for sampling error.
 
 Of 14 statements, 6 were supported, 1 were inconclusive, and 7 were contradicted. The contradicted statements suggest the diagram is missing links, mainly a factor such as borrower age that affects income, employment length, and credit history length together. The diagram has not been changed to match; the missing links are proposed for review.
 

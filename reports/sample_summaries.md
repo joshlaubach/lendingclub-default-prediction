@@ -1,52 +1,40 @@
-# Sample Borrower Risk Summaries
+# Sample Borrower Risk Summaries (Origination-Time Benchmark)
 
-Twelve loans spread across the predicted-risk range (Notebook 10's stratified sample). Every reason code was checked against `SENTENCE_TEMPLATES` before generation; all twelve needed the LLM fallback (Notebook 12, Section 3).
+Twelve loans from the January to June 2016 block, spread across the predicted-risk range (Notebook 10's stratified sample), scored by the origination-time benchmark `lr_model_v1.pkl`. Each sentence comes from the template in `src/pipeline/summarize.py`. The reason codes are illustrative and are not adverse action notices.
 
-**Loan 119201** (source: `llm_fallback`)
+**Loan 148383**
+Estimated probability of default: 3.0% (illustrative risk tier: Low). Inputs that raised the estimate most, compared with the average applicant: (1) total revolving credit limit; (2) income verification status; (3) credit sub-grade; (4) annual income; (5) time since most recent revolving account opened.
 
-This borrower has an estimated default probability of 3.2%, driven mainly by loan term, recent account activity, credit sub-grade, credit score, and total revolving credit limit; recommendation: approve.
+**Loan 149401**
+Estimated probability of default: 4.0% (illustrative risk tier: Low). Inputs that raised the estimate most, compared with the average applicant: (1) annual income; (2) age of the oldest revolving account; (3) available bankcard credit; (4) credit sub-grade; (5) number of mortgage accounts.
 
-**Loan 187674** (source: `llm_fallback`)
+**Loan 193907**
+Estimated probability of default: 5.1% (illustrative risk tier: Low). Inputs that raised the estimate most, compared with the average applicant: (1) credit score; (2) age of the oldest revolving account; (3) number of mortgage accounts; (4) share of bankcards over 75% utilization; (5) time since most recent credit inquiry.
 
-The borrower has an estimated default probability of 4.3%, driven mainly by recent account-opening activity, recent credit inquiries, high bankcard utilization on some accounts, and overall revolving credit limit; recommendation: approve.
+**Loan 149307**
+Estimated probability of default: 6.3% (illustrative risk tier: Low). Inputs that raised the estimate most, compared with the average applicant: (1) debt-to-income ratio; (2) available bankcard credit; (3) income verification status; (4) share of bankcards over 75% utilization; (5) time since most recent credit inquiry.
 
-**Loan 112853** (source: `llm_fallback`)
+**Loan 157012**
+Estimated probability of default: 7.4% (illustrative risk tier: Low). Inputs that raised the estimate most, compared with the average applicant: (1) annual income; (2) number of accounts opened in the last 12 months; (3) time since most recent account opened; (4) average balance across accounts; (5) total high credit limit.
 
-The borrower has an estimated default probability of 5.4%, driven mainly by home ownership status, total high credit limit, average account balance, time since the most recent bankcard account, and credit score; overall risk is low, so the recommendation is to approve.
+**Loan 172486**
+Estimated probability of default: 8.6% (illustrative risk tier: Medium). Inputs that raised the estimate most, compared with the average applicant: (1) credit grade; (2) annual income; (3) loan term; (4) age of the oldest revolving account; (5) income verification status.
 
-**Loan 207816** (source: `llm_fallback_rejected`)
+**Loan 105037**
+Estimated probability of default: 10.0% (illustrative risk tier: Medium). Inputs that raised the estimate most, compared with the average applicant: (1) number of accounts opened in the last 24 months; (2) age of the oldest revolving account; (3) number of accounts opened in the last 12 months; (4) income verification status; (5) average balance across accounts.
 
-Based on your application, we estimate a 6.7% probability of default based on multiple credit factors. Recommendation: approve.
+**Loan 70557**
+Estimated probability of default: 11.6% (illustrative risk tier: Medium). Inputs that raised the estimate most, compared with the average applicant: (1) credit grade; (2) interest rate assigned; (3) home ownership status; (4) total high credit limit; (5) number of accounts opened in the last 12 months.
 
-**Loan 197396** (source: `llm_fallback_rejected`)
+**Loan 186491**
+Estimated probability of default: 13.5% (illustrative risk tier: Medium). Inputs that raised the estimate most, compared with the average applicant: (1) interest rate assigned; (2) credit grade; (3) debt-to-income ratio; (4) loan term; (5) number of accounts opened in the last 24 months.
 
-Based on your application, we estimate a 7.8% probability of default based on multiple credit factors. Recommendation: approve.
+**Loan 67057**
+Estimated probability of default: 15.7% (illustrative risk tier: High). Inputs that raised the estimate most, compared with the average applicant: (1) interest rate assigned; (2) credit grade; (3) annual income; (4) age of the oldest revolving account; (5) loan term.
 
-**Loan 228650** (source: `llm_fallback`)
+**Loan 123100**
+Estimated probability of default: 18.8% (illustrative risk tier: High). Inputs that raised the estimate most, compared with the average applicant: (1) interest rate assigned; (2) credit grade; (3) annual income; (4) home ownership status; (5) loan term.
 
-This borrower has an estimated default probability of 9.0%, driven mainly by annual income, debt-to-income ratio, recent credit inquiries, home ownership status, and loan term; recommendation: approve.
-
-**Loan 148013** (source: `llm_fallback`)
-
-This borrower has an estimated default probability of 10.5%, driven mainly by annual income, debt-to-income ratio, recent credit inquiries, home ownership status, and total high credit limit; recommendation: approve.
-
-**Loan 63249** (source: `llm_fallback`)
-
-This borrower has an estimated default probability of 12.1%, driven mainly by credit grade, assigned interest rate, loan term, total high credit limit, and income verification status; recommendation: approve.
-
-**Loan 221946** (source: `llm_fallback`)
-
-This borrower has an estimated default probability of 14.0%, driven mainly by the assigned interest rate, credit grade, recent account openings, debt-to-income ratio, and time since the most recent bankcard account was opened; recommendation: approve.
-
-**Loan 91989** (source: `llm_fallback_rejected`)
-
-Based on your application, we estimate a 16.3% probability of default based on multiple credit factors. Recommendation: manual review.
-
-**Loan 216600** (source: `llm_fallback`)
-
-This borrower has an estimated default probability of 19.4%, driven mainly by the assigned interest rate, credit grade, debt-to-income ratio, home ownership status, and loan term; recommend manual review before final decision.
-
-**Loan 3686** (source: `llm_fallback`)
-
-This borrower has an estimated default probability of 24.6%, driven mainly by the assigned interest rate, credit grade, recent account openings, recent credit inquiries, and annual income; recommend manual review.
+**Loan 169297**
+Estimated probability of default: 24.0% (illustrative risk tier: High). Inputs that raised the estimate most, compared with the average applicant: (1) interest rate assigned; (2) credit grade; (3) number of accounts opened in the last 24 months; (4) number of credit inquiries in the last 6 months; (5) number of accounts opened in the last 12 months.
 
