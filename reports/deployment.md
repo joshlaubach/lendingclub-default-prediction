@@ -1,40 +1,31 @@
-# Deployment
+# Deployment Demo (Origination-Time Benchmark)
 
-## Purpose and Limit
-
-This is a demo of the batch scoring pipeline, drift monitoring, and borrower-summary
-generator, not a complete production release process. It does not authorize automated
-lending decisions.
+This report is written by Notebook 12. It describes the notebook's demo pipeline for the
+origination-time benchmark, `models/lr_model_v1.pkl`, which uses LendingClub's grade and
+interest rate. The application-time model, `pd-app-v1`, is scored by
+`scripts/run_pipeline.py` and monitored by `scripts/compute_psi.py`; see `README.md` and
+`MODEL_CARD.md`. Neither is approved for lending decisions.
 
 ## Batch Scoring
 
-`python scripts/run_pipeline.py --input new_loans.csv --output scores.csv` loads
-`models/woe_map_v1.pkl` and `models/lr_model_v1.pkl` (no refitting), applies the WOE
-transform, and scores with the LR model. Risk-tier boundaries are in `config.yaml` under
-`scoring`.
+`score_legacy_batch` in `src/pipeline/score.py` loads `models/woe_map_v1.pkl` and
+`models/lr_model_v1.pkl` (no refitting), applies the WOE transform and scores with the LR
+model. Risk-tier boundaries are in `config.yaml` under `scoring` and are an illustrative
+policy.
 
 ## Drift Monitoring
 
-`python scripts/compute_psi.py --new_data new_loans.csv` computes the PSI of the new
-population's predicted-PD distribution against train. Alert threshold: 0.25. Test (2016)
-vs. train PSI in this run: 0.0331 (within threshold).
+PSI of the January to June 2016 predicted-PD distribution against the 2007 to 2014 train
+population, alert threshold 0.25:
+0.0332 (within threshold).
 
 ## Model Versioning
 
-Models are tagged by version (`lr_model_v1.pkl`, `woe_map_v1.pkl`) and must be kept in
-sync: the WOE map and LR model are fit together and are not interchangeable across
-versions.
+The WOE map and LR model (`woe_map_v1.pkl`, `lr_model_v1.pkl`) are fitted together and
+must be kept in sync. They are rebuilt by Notebooks 5 and 6.
 
 ## Borrower Summaries
 
-Hybrid template/LLM (`src/pipeline/summarize.py`). The template path needs no API key;
-the LLM fallback requires `ANTHROPIC_API_KEY` and fires whenever a loan's reason codes
-are not all covered by `SENTENCE_TEMPLATES`. Measured directly on the full 2016 test set
-(Notebook 12, Section 3): 97.8% of loans need the fallback, only 2.2% are covered by
-templates alone. `SENTENCE_TEMPLATES` would need to cover more of the frequent reason
-codes in Notebook 10's frequency table, starting with `acc_open_past_24mths`, for the
-template path to be the common case it was designed to be.
-
-In a live run of twelve real loans (Notebook 12, Section 4), 3 of 12 LLM outputs (25%)
-were caught by the non-discriminatory language check and replaced with a safe generic
-sentence, a real catch, not a theoretical one.
+`src/pipeline/summarize.py` fills one template from the predicted PD, the risk tier and
+the reason codes. It needs no API key and calls no external service. The text is
+illustrative and is not an adverse action notice. Examples: `reports/sample_summaries.md`.

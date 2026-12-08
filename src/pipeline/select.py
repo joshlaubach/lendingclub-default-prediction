@@ -11,11 +11,9 @@ blocks switched off, so a selection run cannot read them.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import itertools
 import json
 import logging
-import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,6 +34,7 @@ from src.models.train_logistic import load_model
 from src.pipeline.candidates import (
     PRICING_AWARE, candidate_columns, fit_benchmark_models, fit_woe_lr, iv_threshold_for, score_logit,
 )
+from src.pipeline.export_utils import KEY_SECTIONS, clean_json, git_state, sections_sha256
 from src.pipeline.prepare import Populations, file_sha256, prepare_populations
 from src.pipeline.select_reports import (
     calibration_choice,
@@ -55,7 +54,6 @@ DEFAULT_OUT = "reports/metrics/m2"
 CACHE_SUBDIR = "m2"
 CACHE_FILE = "populations.pkl"
 CACHE_KEY_FILE = "populations.key.json"
-KEY_SECTIONS = ("performance_window", "split", "target", "application_model")
 LEGACY_MODEL = "lr_model_v1.pkl"
 LEGACY_WOE = "woe_map_v1.pkl"
 GBM_NOTE = "LightGBM uses validation for early stopping and setting choice, so its validation AUC is slightly optimistic."
@@ -90,16 +88,9 @@ def raw_data_path(config: dict) -> Path:
     return PROJECT_ROOT / config["paths"]["raw_data"]
 
 
-def config_sections_sha256(config: dict) -> str:
-    """SHA-256 of the canonical JSON of the config sections that define the populations."""
-    sections = {name: config[name] for name in KEY_SECTIONS}
-    text = json.dumps(sections, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def cache_key(config: dict) -> dict:
     stat = raw_data_path(config).stat()
-    return {"raw_size": stat.st_size, "raw_mtime_ns": stat.st_mtime_ns, "config_sha256": config_sections_sha256(config)}
+    return {"raw_size": stat.st_size, "raw_mtime_ns": stat.st_mtime_ns, "config_sha256": sections_sha256(config, KEY_SECTIONS)}
 
 
 def load_or_build_populations(config: dict, cache_dir: Path, use_cache: bool) -> tuple[Populations, bool]:
@@ -175,11 +166,6 @@ def fit_lr_candidates(train: pd.DataFrame, pops: Populations, config: dict, reus
         fitted[name] = fit_woe_lr(train, pops.val, cols, pops.dtype_map, config, iv_threshold=iv_threshold_for(name, config))
         logger.info("fitted %s: C=%g, %d model columns", name, fitted[name]["C"], len(fitted[name]["feature_columns"]))
     return fitted
-
-
-def fit_benchmarks(train: pd.DataFrame, pops: Populations, config: dict) -> dict[str, dict]:
-    """Benchmarks from `model_selection.benchmarks`. C is the module default (1.0), not tuned."""
-    return fit_benchmark_models(train, pops.val, pops.dtype_map, config)
 
 
 def gbm_settings_list(config: dict) -> list[dict]:
@@ -281,38 +267,10 @@ class OutputWriter:
         self.files.append(name)
 
 
-def json_safe(value):
-    """Python-native values with NaN and infinity as None, so json.dump(allow_nan=False) works."""
-    if isinstance(value, dict):
-        return {str(k): json_safe(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [json_safe(v) for v in value]
-    if isinstance(value, (np.bool_, bool)):
-        return bool(value)
-    if isinstance(value, (np.integer, int)):
-        return int(value)
-    if isinstance(value, (np.floating, float)):
-        return float(value) if np.isfinite(value) else None
-    return value
-
-
-def git_state() -> dict:
-    """HEAD SHA and whether the working tree has uncommitted changes (None if git fails)."""
-    def _git(*args: str) -> str | None:
-        try:
-            out = subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True, check=True)
-        except (OSError, subprocess.CalledProcessError):
-            logger.warning("git %s failed", " ".join(args))
-            return None
-        return out.stdout.strip()
-    status = _git("status", "--porcelain")
-    return {"git_sha": _git("rev-parse", "HEAD"), "git_dirty": None if status is None else bool(status)}
-
-
 def write_run_record(writer: OutputWriter, record: dict) -> None:
     writer.files.append(RUN_RECORD)
     record = {**record, "output_files": sorted(writer.files)}
-    text = json.dumps(json_safe(record), indent=2, allow_nan=False)
+    text = json.dumps(clean_json(record), indent=2, allow_nan=False)
     (writer.out_dir / RUN_RECORD).write_text(text + "\n", encoding="utf-8")
 
 
@@ -376,7 +334,7 @@ def run_selection(config_path: Path, out_dir: Path, cache_dir: Path | None = Non
     lr = fit_lr_candidates(train, pops, config, {rule_set: window["fits"][window["chosen"]]})
     for name in DEPLOYABLE:
         assert_no_excluded(lr[name]["columns"], config)
-    bench = fit_benchmarks(train, pops, config)
+    bench = fit_benchmark_models(train, pops.val, pops.dtype_map, config)
     gbm = None if skip_gbm else fit_gbm_candidate(train, pops, config, lr["full"]["columns"])
     if gbm is not None:
         writer.csv(gbm["grid"], "gbm_grid.csv")

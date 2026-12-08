@@ -11,7 +11,6 @@ setting, so the reported validation AUC is slightly optimistic.
 
 from __future__ import annotations
 
-import pickle
 from pathlib import Path
 
 import lightgbm as lgb
@@ -19,6 +18,7 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from src.features.woe_binning import get_candidate_columns
+from src.models.artifact_io import load_pickle, save_pickle
 
 LEARNING_RATE_GRID = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
 MAX_DEPTH_GRID = [1, 2, 3, 5, 7]
@@ -177,10 +177,8 @@ def refit_gbm(
 
 
 def save_model(result: dict, path: str | Path) -> None:
-    with open(path, "wb") as f:
-        pickle.dump(result, f)
+    save_pickle(result, path)
 
 
 def load_model(path: str | Path) -> dict:
-    with open(path, "rb") as f:
-        return pickle.load(f)
+    return load_pickle(path)

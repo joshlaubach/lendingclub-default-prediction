@@ -82,8 +82,8 @@ def test_choose_window_treats_an_interval_touching_zero_as_including_it():
     assert select.choose_window(_diff(-0.01, 0.0, -0.005), "a", "b")[0] == "b"
 
 
-def test_json_safe_turns_nan_and_numpy_into_native_values():
-    out = select.json_safe({"a": np.nan, "b": np.float32(1.5), "c": [np.int64(2), np.bool_(True), float("inf")], 3: "x"})
+def test_run_record_json_turns_nan_and_numpy_into_native_values():
+    out = select.clean_json({"a": np.nan, "b": np.float32(1.5), "c": [np.int64(2), np.bool_(True), float("inf")], 3: "x"})
     assert out == {"a": None, "b": 1.5, "c": [2, True, None], "3": "x"}
     json.dumps(out, allow_nan=False)
 
@@ -208,9 +208,9 @@ def test_cache_is_rebuilt_when_the_raw_file_changes(setup):
 def test_cache_key_changes_with_a_population_config_section():
     config = load_config()
     changed = {**config, "split": {**config["split"], "validation_year": 2014}}
-    assert select.config_sections_sha256(config) != select.config_sections_sha256(changed)
+    assert select.sections_sha256(config, select.KEY_SECTIONS) != select.sections_sha256(changed, select.KEY_SECTIONS)
     untouched = {**config, "monitoring": {"psi_bins": 3}}
-    assert select.config_sections_sha256(config) == select.config_sections_sha256(untouched)
+    assert select.sections_sha256(config, select.KEY_SECTIONS) == select.sections_sha256(untouched, select.KEY_SECTIONS)
 
 
 def test_compare_windows_rejects_other_than_two_starts(raw):
@@ -282,7 +282,7 @@ def test_cli_reject_compare_subcommand(setup, monkeypatch, capsys):
 
 def test_git_state_reports_a_sha_in_a_repository():
     state = select.git_state()
-    assert state["git_sha"] is None or len(state["git_sha"]) == 40
+    assert state["git_sha"] == "unknown" or len(state["git_sha"]) == 40
 
 
 def test_train_gbm_default_grid_is_unchanged():
@@ -323,12 +323,8 @@ def test_select_and_finalize_fit_benchmarks_with_the_same_woe_settings(monkeypat
     monkeypatch.setattr(candidates, "fit_benchmark", spy)
     config = {"woe": {"n_initial_bins": 10, "min_bin_population_pct": 0.05, "iv_drop_threshold": 0.02, "extra": 1},
               "model_selection": {"seed": 7, "benchmarks": {"b": ["grade"]}}}
-    pops = type("P", (), {"val": None, "dtype_map": {}})()
-
-    select.fit_benchmarks(None, pops, config)
-    first = list(seen)
-    seen.clear()
     candidates.fit_benchmark_models(None, None, {}, config)
 
-    assert first == seen == [(("grade",), {"n_initial_bins": 10, "min_bin_population_pct": 0.05}, 1.0, 7)]
+    assert seen == [(("grade",), {"n_initial_bins": 10, "min_bin_population_pct": 0.05}, 1.0, 7)]
+    assert select.fit_benchmark_models is candidates.fit_benchmark_models
     assert frozen_models.fit_benchmark_models is candidates.fit_benchmark_models

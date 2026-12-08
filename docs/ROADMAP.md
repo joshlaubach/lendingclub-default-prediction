@@ -1,16 +1,16 @@
 # Roadmap
 
-Status values: planned, in progress, awaiting approval, done. Each milestone ends with a pull request into `main`.
+Status values: planned, in progress, awaiting approval, done, not built. Each milestone ends with a pull request into `main`.
 
 | ID | Milestone | Status | Gate |
 |---|---|---|---|
 | M0 | Housekeeping and governance docs | done (PR #1) | none |
 | M1 | Full repository audit | done (PR #2) | Owner reviews `docs/AUDIT.md` |
-| M2 | ML remediation and model selection | planned | Owner chooses the deployed model, including `home_ownership` |
-| M3 | FastAPI service | planned | none |
-| M4 | Container, CI and deployment | planned | Owner approves the public deployment |
-| M5 | Website integration | planned | Owner reviews and merges the portfolio pull request |
-| M6 | Governance and portfolio materials | planned | Owner accepts the project |
+| M2 | ML remediation and model selection | done (branch `feat/m2-application-model`) | Owner chose the deployed model (ADR-011) |
+| M3 | FastAPI service | not built (development concluded 2026-12-07) | none |
+| M4 | Container, CI and deployment | not built (development concluded 2026-12-07) | Owner approves the public deployment |
+| M5 | Website integration | not built; a static case study replaces the live demo | Owner reviews and merges the portfolio pull request |
+| M6 | Governance and portfolio materials | in part: `MODEL_CARD.md`, README rewrite and website content (2026-12-07 acceptance remediation) | Owner accepts the project |
 
 ## M0: Housekeeping and governance docs
 

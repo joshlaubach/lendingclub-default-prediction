@@ -2,10 +2,35 @@
 
 ## Current state
 
-- Milestone: M2 complete on `feat/m2-application-model`, awaiting the owner's approval to push and open the pull request.
-- Next: M3, the FastAPI service. It needs the open items in `docs/REQUIREMENTS.md` section 5.
+- Milestone: M2 complete on `feat/m2-application-model`, plus the approved remediation of 2026-12-07 (uncommitted, awaiting the owner's review). M3 to M5 are not built.
+- `pd-app-v1` is the application-time deployment candidate. It is not approved for production lending.
 
 ## Log
+
+### 2026-12-07: Remediation after the final acceptance audit
+
+Scope approved by the owner: P0-1, P1-1 to P1-4 and a narrow cleanup. No model, population definition or frozen result changed.
+
+Changes:
+- `scripts/run_pipeline.py` and `scripts/compute_psi.py` score with `pd-app-v1` through `ArtifactScorer`, which reads the JSON artifact and checks its SHA-256. Bad input exits with code 2 and a message naming the column and data row.
+- The LLM summary path, `anthropic`, `python-dotenv`, `.env.example` and the `llm_summarizer` config are removed. `summarize_loan` fills a fixed template.
+- Removed duplicated helpers in `select.py` and `select_reports.py`, `pipeline_diagnostics.py`, and two unused config keys. The population cache key hashes the same as before.
+- `psi_bins` rejects an empty input or a constant reference.
+- `scipy` and `pytest-cov` are pinned in `requirements.txt`.
+- README rewritten with reproduction steps; `MODEL_CARD.md` added; ADR-005 superseded by ADR-012.
+- Notebook 05's crash on a deleted file is fixed. Notebooks 01 to 12 were re-executed in fresh kernels. Notebooks 08 to 12 score the legacy benchmark on the 2016 block, recorded in ADR-012. `pd-app-v1` was not scored on 2016 data and `evaluate_test` was not run.
+
+Discrepancies from the audit:
+- `leakage_handoff_summary.csv` unresolved count differed by 2,749 rows. The committed file predated commit `493f7a0`, which moved the "Does not meet the credit policy" loans into their own group. Labeled counts were identical.
+- The 0.0043 calibration difference in `m2/candidates_validation.csv` sits only in the `legacy_origination_lr` row, because the local legacy pickle predated the current code. All `pd-app-v1` rows matched.
+
+Verified:
+- 334 tests pass.
+- `models/pd-app-v1/artifact.json` SHA-256 equals the value in `test_evaluation.json`. Nothing under `reports/metrics/m2/` changed.
+- Scoring `data/processed/val.csv` through the new CLI path gives AUC 0.670018 against the recorded 0.670019 (float32 storage in the M2 pipeline).
+- Benchmark LR test AUC moved from 0.7102 to 0.7101 after the legacy pickle was rebuilt.
+- Clean-environment reproduction: a fresh clone of `169efd8` with the remediation applied, a new virtual environment from `requirements.txt` (no `anthropic` or `python-dotenv` installed), README steps 3 and 4 (Notebooks 1 to 6, `select run`, `reject-compare`, `finalize`). Features, bin edges, WOE values, coefficients, intercept, calibration shift, input schema and validation metrics of the rebuilt `pd-app-v1` equal the frozen artifact. Scoring 20,000 validation rows with both gives identical PDs, tiers and reasons. Only metadata differs: build time, commit, dirty flag, and `config_sha256` (whole-file hash; the config lost dead keys). The population-section hash is `7d1482590a41...` in both. In `candidates_validation.csv` only the `legacy_origination_lr` row differs, because the committed row was scored with an older legacy pickle.
+- README and MODEL_CARD: population counts now cite `population_counts.csv`, the 0.99-point under-prediction is stated, and LightGBM is labeled an exploratory challenger.
 
 ### 2026-12-04: M2 review and close-out
 

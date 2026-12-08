@@ -15,7 +15,7 @@ Turn this research project into a production-style ML system that supports appli
 | Benchmark | A separate pricing-aware model that includes LendingClub's grade and rate, used to test whether the deployed model adds predictive value beyond LendingClub's own assessment. |
 | Public model | A compact model with about 10 to 12 inputs a website visitor can understand and enter, plus preset hypothetical borrowers. Its accuracy cost against a full application-time model is measured and reported. |
 | `home_ownership` | Fit with and without it on train and validation only. Report the change in AUC and in the adverse impact ratio. The owner decides at the M2 gate. |
-| LLM summary | Kept as an on-demand button, using a low-cost model, with caching, a server-side daily cap and a hard spend limit of 1 to 2 dollars a month set in the Anthropic console. Falls back to template text when the cap is reached. |
+| Borrower summary | Template text only, filled from the PD, the risk tier and the reason codes. No LLM call (ADR-012, replacing the LLM summary requirement). |
 | Hosting | API on Hugging Face Spaces (Docker, free tier). Website on Vercel. No other paid infrastructure. |
 | Website | Portfolio repo `joshlaubach/joshua-laubach-portfolio` (Vite, React, TypeScript, shadcn/ui, Tailwind, synced with Lovable). A new `/projects/lendingclub` page following the existing project page pattern. Changes arrive as a pull request. |
 | MLOps | Config-driven training CLI, versioned artifacts with a manifest (data hash, config, metrics, git SHA), artifacts attached to GitHub Releases, CI, Docker image, binned input-drift logging. No MLflow, no infrastructure as code. |
@@ -49,7 +49,6 @@ Turn this research project into a production-style ML system that supports appli
 |---|---|
 | Live Vercel URL or custom domain (for CORS) | M3 |
 | Hugging Face username and a write token stored as a GitHub secret | M4 |
-| Confirmation that `.env` holds a valid Anthropic key, and that the console spend limit is set | M3 |
 
 ## 6. Change log
 
@@ -58,3 +57,4 @@ Turn this research project into a production-style ML system that supports appli
 | 2026-12-04 | Initial requirements | Owner |
 | 2026-12-04 | M1 gate: two out-of-time test blocks (ADR-007); accepted-only population documented and compared, no reject inference (ADR-008) | Owner |
 | 2026-12-04 | M2 gate: deployed model is the compact set without `home_ownership`; the LightGBM gap is reported, no input added (ADR-011) | Owner |
+| 2026-12-07 | LLM summary removed; summaries are template-only (ADR-012). Development concludes after M2 and the acceptance remediation: M3 to M5 are not built | Owner |

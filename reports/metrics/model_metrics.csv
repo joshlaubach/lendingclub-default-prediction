@@ -1,7 +1,7 @@
 model,metric,estimate,ci_low,ci_high
-logistic_regression,auc,0.7102,0.7074,0.7131
-logistic_regression,ks,0.3071,0.302,0.3132
-logistic_regression,brier,0.1115,0.1105,0.1125
+logistic_regression,auc,0.7101,0.7073,0.713
+logistic_regression,ks,0.3068,0.3017,0.3129
+logistic_regression,brier,0.1118,0.1108,0.1128
 lightgbm,auc,0.7155,0.7128,0.7184
 lightgbm,ks,0.316,0.3108,0.3215
 lightgbm,brier,0.111,0.11,0.112

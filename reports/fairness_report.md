@@ -1,4 +1,9 @@
-# Fairness Report
+# Fairness Report: Origination-Time Benchmark
+
+> **Origination-time benchmark.** This report is written by Notebook 9. It describes the legacy logistic regression `models/lr_model_v1.pkl`, whose 27 inputs include LendingClub's `grade`, `sub_grade`, `int_rate` and `verification_status`. It is not the application-time model `pd-app-v1`; for that model see `MODEL_CARD.md`.
+
+The fairness screen for `pd-app-v1` is `reports/metrics/m2/fairness.csv` (validation) and
+`reports/metrics/m2/test/fairness_primary.csv` (test), summarized in `MODEL_CARD.md`.
 
 ## Purpose and Limit
 
@@ -17,10 +22,10 @@ Notebook 9 checks whether the finding holds at other approval rates.
 
 | group | n | approval_rate | observed_default_rate | adverse_impact_ratio | flagged |
 | --- | --- | --- | --- | --- | --- |
-| South | 84315 | 0.4862 (0.4831 to 0.4896) | 0.1406 (0.1381 to 0.1429) | 0.9382 (0.9276 to 0.9491) | False |
-| Midwest | 43021 | 0.4934 (0.4887 to 0.4982) | 0.1342 (0.1311 to 0.1379) | 0.9520 (0.9404 to 0.9640) | False |
-| West | 57863 | 0.5103 (0.5063 to 0.5142) | 0.1365 (0.1336 to 0.1393) | 0.9847 (0.9733 to 0.9964) | False |
-| Northeast | 46542 | 0.5182 (0.5138 to 0.5228) | 0.1360 (0.1328 to 0.1390) | 1.0000 (1.0000 to 1.0000) | False |
+| South | 84315 | 0.4860 (0.4827 to 0.4895) | 0.1406 (0.1381 to 0.1429) | 0.9379 (0.9274 to 0.9486) | False |
+| Midwest | 43021 | 0.4934 (0.4887 to 0.4980) | 0.1342 (0.1311 to 0.1379) | 0.9521 (0.9403 to 0.9642) | False |
+| West | 57863 | 0.5106 (0.5065 to 0.5146) | 0.1365 (0.1336 to 0.1393) | 0.9853 (0.9739 to 0.9975) | False |
+| Northeast | 46542 | 0.5182 (0.5138 to 0.5229) | 0.1360 (0.1328 to 0.1390) | 1.0000 (1.0000 to 1.0000) | False |
 
 No region is flagged, and none is flagged at any approval rate from 10% to 90% (Notebook
 9, Section 3).
@@ -29,12 +34,12 @@ No region is flagged, and none is flagged at any approval rate from 10% to 90% (
 
 | group | n | approval_rate | observed_default_rate | adverse_impact_ratio | flagged |
 | --- | --- | --- | --- | --- | --- |
-| RENT | 89221 | 0.4015 (0.3982 to 0.4045) | 0.1667 (0.1643 to 0.1691) | 0.7149 (0.7080 to 0.7212) | True |
-| OWN_OR_MORTGAGE | 142520 | 0.5617 (0.5592 to 0.5643) | 0.1191 (0.1173 to 0.1209) | 1.0000 (1.0000 to 1.0000) | False |
+| RENT | 89221 | 0.4035 (0.4003 to 0.4066) | 0.1667 (0.1643 to 0.1691) | 0.7200 (0.7133 to 0.7263) | True |
+| OWN_OR_MORTGAGE | 142520 | 0.5604 (0.5579 to 0.5630) | 0.1191 (0.1173 to 0.1209) | 1.0000 (1.0000 to 1.0000) | False |
 
-`RENT` is flagged. Its approval rate, 0.4015, is well below
-`OWN_OR_MORTGAGE`'s, 0.5617, and the resulting ratio,
-0.7149, sits below the 0.80 review line with an interval
+`RENT` is flagged. Its approval rate, 0.4035, is well below
+`OWN_OR_MORTGAGE`'s, 0.5604, and the resulting ratio,
+0.7200, sits below the 0.80 review line with an interval
 that does not cross it. This holds across approval rates from 10% to 65% and only
 disappears once the policy is lenient enough to approve most applicants (Notebook 9,
 Section 3).
@@ -46,10 +51,10 @@ than `OWN_OR_MORTGAGE` borrowers (0.1191), a ratio of about
 1.40. That may explain part of the approval-rate gap, but it does not
 settle the fairness question: housing status is a well-documented socioeconomic-status
 proxy, and part of the gap could still reflect the model over-weighting features that
-correlate with it. `home_ownership` is itself a model input: `home_ownership_woe` has a
-coefficient of -0.2464, the sixth largest of the 27 features by absolute size (5.9% of
-total weight, `weight_share` 0.0591 in `reports/metrics/lr_coefficients.csv`, Notebook 6, Section 3). Part of the approval-rate gap therefore comes from the
-model reading housing status directly, not only from other correlated features.
+correlate with it. `home_ownership` is itself a model input: `home_ownership_woe` has a coefficient of
+-0.2464, the sixth largest of the 27 features by absolute size (5.9% of total weight, `weight_share` 0.0591 in
+`reports/metrics/lr_coefficients.csv`, Notebook 6, Section 3). Part of the approval-rate gap therefore comes from the model reading
+housing status directly, not only from other correlated features.
 
 ## Comparison With the Benchmark Model
 

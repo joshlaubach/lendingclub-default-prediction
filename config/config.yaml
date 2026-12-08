@@ -6,7 +6,6 @@ paths:
   interim_data: data/interim/
   processed_data: data/processed/
   models_dir: models/
-  reports_dir: reports/
 
 target:
   raw_column: loan_status
@@ -128,12 +127,9 @@ screen_decisions:
       no code derives occupation groups from it.
 
 fairness:
-  # Proxies used for disparate-impact screening. addr_state is excluded from the
-  # application-time models by policy (ADR-009), so it is audited here but is not a
-  # model input. See reports/fairness_report.md for the mitigation option.
-  protected_class_proxies:
-    - addr_state
-    - home_ownership
+  # Disparate-impact screening uses two proxies: home_ownership and the census region
+  # from addr_state (src/fairness/disparate_impact.py). addr_state is excluded from the
+  # application-time models by policy (ADR-009), so it is audited but is not a model input.
   # Only groups with at least this many loans can be the reference (highest approval rate)
   # for the adverse impact ratio. At 1,000 loans the standard error of an 80% approval rate
   # is about 1.3 points. Smaller groups are still reported, marked small_group.
@@ -194,11 +190,6 @@ scoring:
 monitoring:
   psi_bins: 10
   psi_alert_threshold: 0.25
-
-llm_summarizer:
-  provider: anthropic
-  model: claude-sonnet-5
-  api_key_env_var: ANTHROPIC_API_KEY
 
 # Placebo tests of the causal DAG (Notebook 03). `band` is the largest partial
 # correlation still treated as "no direct link". It is a project judgment, set before

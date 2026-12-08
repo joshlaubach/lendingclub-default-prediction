@@ -3,7 +3,7 @@ int_rate,0.0,,11.4,0.65434567550066,,True,False,keep,"Set by LendingClub at orig
 "
 grade,0.0,,11.4,0.6474534735423779,,True,False,keep,Assigned at origination; same circularity as int_rate.
 sub_grade,0.0,,11.4,0.6537632963094147,,True,False,keep,Assigned at origination; same circularity as int_rate.
-emp_title,5.88,14.4,11.2,0.5308439481317117,3.2,False,True,keep,"Entered on the application. Kept for now and turned into rule-based occupation groups in Notebook 05; the raw string never reaches a model.
+emp_title,5.88,14.4,11.2,0.5308439481317117,3.2,False,True,keep,"Entered on the application. The raw string is excluded from models as free text; no code derives occupation groups from it.
 "
 emp_length,4.5,14.9,11.2,0.520446691196747,3.7,False,True,keep,"A null means the borrower left it blank on the application, which is known at origination. The higher default rate for blanks is a real applicant signal.
 "

@@ -36,7 +36,7 @@ from src.models.incremental import nested_lr_test, paired_auc_difference
 from src.models.metrics import score_metrics
 from src.monitoring.psi import compute_psi
 from src.pipeline.export_utils import (
-    PipelineError, clean_json, config_sha256, git_state, population_config_sha256, raw_data_sha256,
+    PipelineError, clean_json, git_state, population_config_sha256, raw_data_sha256,
     score_with_artifact, utc_now,
 )
 from src.pipeline.finalize import COMPARISON_FILE, FINAL_KEYS, PARITY_TOLERANCE, validate_final_model
@@ -289,7 +289,7 @@ def run_evaluation(artifact_dir: str | Path, *, config_path: str | Path, out_dir
         "version": frozen.artifact["metadata"]["version"],
         "artifact_sha256": frozen.manifest["files"][ARTIFACT_NAME],
         **git_state(),
-        "config_sha256": config_sha256(config_path),
+        "config_sha256": file_sha256(config_path),
         "raw_data_sha256": raw_data_sha256(config),
         "evaluated_utc": utc_now(),
         "rerun_reason": rerun_reason,

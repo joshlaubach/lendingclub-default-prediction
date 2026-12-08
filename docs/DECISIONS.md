@@ -41,7 +41,7 @@ Each record states the decision, the context, the alternatives considered and th
 
 ## ADR-005: On-demand LLM summary with a hard spend cap
 
-- Status: accepted (2026-12-04)
+- Status: superseded by ADR-012 (2026-12-07). Never implemented.
 - Context: The existing summarizer calls the Anthropic API. The owner set a limit of 1 to 2 dollars a month.
 - Decision: The summary is generated only when a visitor presses a button. Results are cached. A server-side daily cap applies, and a hard spend limit is set in the Anthropic console. When either limit is reached, template text is returned. Only the PD, the tier and the reason labels are sent.
 - Alternatives:
@@ -136,3 +136,20 @@ Each record states the decision, the context, the alternatives considered and th
   - The compact model with `home_ownership`. Rejected: a gain of 0.004 AUC does not justify a known wealth and race proxy that pushes renters below the four-fifths guideline.
   - Adding loan-to-income now. Rejected: it would be chosen after seeing validation, which weakens the claim that the inputs were fixed in advance.
 - Consequences: The demo form has 12 fields. The model card reports the renter approval ratio and the region ratios. `home_ownership` is still audited as a fairness proxy.
+
+## ADR-012: Template-only summaries, application-model scoring CLIs, and the benchmark notebooks' reuse of 2016
+
+- Status: accepted (2026-12-07, owner approval of the acceptance-audit remediation).
+- Context: The final acceptance audit (2026-12-07) found:
+  - The summarizer fell back to a paid LLM call for 97.8% of loans, because templates covered 13 of 27 reason codes. Without an API key it raised an error, so Notebook 12 failed. ADR-005's spend cap was never built.
+  - `scripts/run_pipeline.py` and `scripts/compute_psi.py` scored the origination-time benchmark `lr_model_v1.pkl`, which uses grade and interest rate.
+  - The committed outputs of Notebooks 1 to 12 were older than the code.
+- Decision:
+  - **Summaries.** One template fills in the PD, the risk tier and the reason-code labels (`src/pipeline/summarize.py`). It names no direction ("higher", "lower") and no approve or decline recommendation, so it says nothing the model output does not contain. The `anthropic` and `python-dotenv` dependencies, `.env.example`, the `llm_summarizer` config and the fallback-rate check are removed.
+  - **Scoring CLIs.** Both scripts score `pd-app-v1` from its JSON artifact with `ArtifactScorer`, after the manifest check. They validate input and stop with a message on an empty file, missing columns, non-numeric or infinite numbers, impossible values or unparseable dates. Unseen categories and out-of-range values are scored and reported as warnings. The PSI reference is the 2015 validation population, as in the test evaluation.
+  - **Benchmark notebooks and 2016.** Notebooks 8, 9, 10 and 12 score the origination-time benchmark on `data/processed/test.csv` (January to June 2016). They were re-executed on 2026-12-07 so that their committed outputs match the code. This is further use of the primary block, recorded here as CLAUDE.md section 3 requires. Its reason is output reproduction only. No model, input, threshold or calibration choice was made from it, `pd-app-v1` was not scored on any 2016 data, and `evaluate_test` was not run.
+- Alternatives:
+  - Keep the LLM with a fallback to a generic sentence when no key is set. Rejected: it keeps a paid external call and a dependency for a feature the project no longer needs.
+  - Leave the benchmark notebooks' outputs as they were. Rejected: they were produced by older code and did not match it.
+- Consequences: Summaries are deterministic and need no key or network. The scoring CLIs and the README describe the same model. The benchmark notebooks' numbers moved by at most a few units in the fourth decimal (for example, benchmark LR test AUC 0.7102 to 0.7101).
+

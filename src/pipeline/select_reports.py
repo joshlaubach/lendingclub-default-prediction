@@ -14,17 +14,16 @@ import pandas as pd
 
 from src.fairness.disparate_impact import assign_home_ownership_group, assign_region
 from src.fairness.fairness_diagnostics import rate_sweep
-from src.models.calibration import apply_calibration, calibration_summary, fit_intercept_shift, fit_platt
+from src.models.calibration import apply_calibration, calibration_summary
 from src.models.evaluate import compute_auc
 from src.models.incremental import (
     category_levels, level_indicators, nested_lr_test, out_of_sample_combination, paired_auc_difference,
 )
 from src.models.metrics import score_metrics
 from src.monitoring.psi import compute_psi
+from src.pipeline.frozen_models import fit_calibration
 
 logger = logging.getLogger(__name__)
-
-NONE_CALIBRATION = {"method": "none"}
 
 
 def _month_mask(issued: pd.Series, months: list[str]) -> pd.Series:
@@ -65,19 +64,6 @@ def choose_calibration(log_losses: dict[str, float], order: list[str], tolerance
     return current, f"{current} lowers log loss by {gain:.6f} against {order[0]} (tolerance {tolerance:g})"
 
 
-def _calibration_params(y_fit, logit_fit, methods: list[str]) -> dict[str, dict]:
-    """Calibrator parameters fitted on the fit half, for each configured method."""
-    fitters = {
-        "none": lambda: NONE_CALIBRATION,
-        "intercept_shift": lambda: {"method": "intercept_shift", "shift": fit_intercept_shift(y_fit, logit_fit)},
-        "platt": lambda: fit_platt(y_fit, logit_fit),
-    }
-    unknown = [m for m in methods if m not in fitters]
-    if unknown:
-        raise ValueError(f"unknown calibration methods: {unknown}")
-    return {m: fitters[m]() for m in methods}
-
-
 def calibration_choice(name: str, y_fit, logit_fit, y_eval, logit_eval, config: dict) -> dict:
     """Fit each calibrator on the fit half, score the eval half, and choose by log loss.
 
@@ -86,7 +72,7 @@ def calibration_choice(name: str, y_fit, logit_fit, y_eval, logit_eval, config: 
     """
     sel = config["model_selection"]
     methods = list(sel["calibration_methods"])
-    params = _calibration_params(y_fit, logit_fit, methods)
+    params = {m: fit_calibration(m, y_fit, logit_fit) for m in methods}
     probs = {m: apply_calibration(logit_eval, params[m]) for m in methods}
     metrics = {m: score_metrics(y_eval, probs[m]) for m in methods}
     chosen, reason = choose_calibration(
@@ -192,7 +178,7 @@ def _psi_row(kind: str, name: str, reference: pd.Series, new: pd.Series, config:
     ref_clean, new_clean = reference.dropna(), new.dropna()
     alert = float(config["monitoring"]["psi_alert_threshold"])
     psi = float("nan")
-    if len(ref_clean) and len(new_clean):
+    if len(new_clean) and ref_clean.nunique() > 1:
         psi = compute_psi(ref_clean, new_clean, int(config["monitoring"]["psi_bins"]))
     return {
         "kind": kind, "name": name, "psi": psi, "alert": bool(psi > alert) if psi == psi else False,

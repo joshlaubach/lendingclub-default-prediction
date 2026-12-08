@@ -18,12 +18,14 @@ import pandas as pd
 
 from src.data.load_data import PROJECT_ROOT
 from src.pipeline.prepare import file_sha256
-from src.pipeline.select import KEY_SECTIONS
 from src.serving.scorer import ArtifactScorer
 
-# Sections that decide which rows and labels each population holds: select.KEY_SECTIONS
-# plus the secondary test block (its dates and maturity buffer). `evaluation` only sets
-# bootstrap sizes and seeds, so it does not change any population.
+# Config sections that define the train and validation populations. The selection stage
+# keys its population cache on them.
+KEY_SECTIONS = ("performance_window", "split", "target", "application_model")
+# Sections that decide which rows and labels each population holds: KEY_SECTIONS plus the
+# secondary test block (its dates and maturity buffer). `evaluation` only sets bootstrap
+# sizes and seeds, so it does not change any population.
 POPULATION_SECTIONS = (*KEY_SECTIONS, "secondary_test")
 UNKNOWN = "unknown"
 GIT_TIMEOUT_SECONDS = 30
@@ -58,18 +60,18 @@ def git_state() -> dict:
     }
 
 
-def config_sha256(config_path: str | Path) -> str:
-    return file_sha256(config_path)
-
-
-def population_config_sha256(config: dict) -> str:
-    """SHA-256 of the canonical JSON of the population-defining config sections.
+def sections_sha256(config: dict, names: tuple[str, ...]) -> str:
+    """SHA-256 of the canonical JSON of the named config sections.
 
     Unlike the whole-file hash, comment and unrelated edits do not change it.
     """
-    sections = {name: config[name] for name in POPULATION_SECTIONS}
+    sections = {name: config[name] for name in names}
     text = json.dumps(sections, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def population_config_sha256(config: dict) -> str:
+    return sections_sha256(config, POPULATION_SECTIONS)
 
 
 def raw_data_sha256(config: dict) -> str:
